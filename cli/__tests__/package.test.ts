@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createCanvas } from '@napi-rs/canvas'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import pkg from '../../package.json' with { type: 'json' }
 import { execFile } from 'node:child_process'
 import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -31,7 +34,9 @@ function fixture(): Buffer {
 
 beforeAll(async () => {
   work = resolve(await mkdtemp(join(tmpdir(), 'screenmat-pack-')))
-  // `prepack` lance `build:cli` : empaqueter, c'est aussi construire.
+  // Quand pnpm bloque prepack, reconstruire ici pour ne jamais tester un ancien dist-npm/.
+  const { stdout } = await exec('pnpm', ['config', 'get', 'ignore-scripts'], { cwd: ROOT })
+  if (stdout.trim() === 'true') await exec('pnpm', ['build:cli'], { cwd: ROOT })
   await exec('pnpm', ['pack', '--pack-destination', work], { cwd: ROOT })
   tarball = join(work, (await readdir(work)).find((name) => name.endsWith('.tgz'))!)
 
@@ -77,16 +82,22 @@ describe('paquet npm', () => {
     expect(stdout.trim().split(',')).toEqual(expect.arrayContaining(['capture', 'inspect', 'render']))
   })
 
-  it('démarre le serveur MCP', async () => {
-    // Sur stdio, le serveur attend un client : vivant au bout d'une seconde,
-    // c'est qu'il a démarré sans planter.
-    const child = execFile(join(project, 'node_modules/.bin/screenmat-mcp'), { cwd: project })
+  it('annonce la version du paquet au client MCP', async () => {
+    const client = new Client({ name: 'screenmat-test', version: '1' })
+    const transport = new StdioClientTransport({
+      command: join(project, 'node_modules/.bin/screenmat-mcp'),
+      cwd: project,
+      stderr: 'pipe',
+    })
     let stderr = ''
-    child.stderr?.on('data', (chunk) => (stderr += chunk))
-    await new Promise((done) => setTimeout(done, 1000))
-    expect(child.exitCode).toBeNull()
-    child.kill()
-    expect(stderr).toBe('')
+    transport.stderr?.on('data', (chunk) => (stderr += chunk))
+    try {
+      await client.connect(transport)
+      expect(client.getServerVersion()).toMatchObject({ name: pkg.name, version: pkg.version })
+      expect(stderr).toBe('')
+    } finally {
+      await client.close()
+    }
   })
 
   it('capture une URL avec le processus enfant compilé', async () => {

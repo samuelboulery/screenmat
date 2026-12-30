@@ -11,6 +11,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
+import { readFileSync } from 'node:fs'
+import { findPackageJSON } from 'node:module'
 import { basename } from 'node:path'
 import { inspect, render } from './api.ts'
 import { addressText, capture, captureName, captureTarget, privateHostWarning } from './capture.ts'
@@ -117,7 +119,11 @@ const settings = geometrySettings
   })
   .optional()
 
-const server = new McpServer({ name: 'screenmat', version: '0.1.0' })
+// Le manifeste est à la racine, que le serveur tourne depuis cli/ ou dist-npm/cli/.
+const manifest = findPackageJSON(import.meta.url)
+if (!manifest) throw new Error('Manifeste de Screenmat introuvable')
+const { name, version } = JSON.parse(readFileSync(manifest, 'utf8')) as { name: string; version: string }
+const server = new McpServer({ name, version })
 
 server.registerTool(
   'screenmat_render',

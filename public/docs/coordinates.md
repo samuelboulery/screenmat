@@ -1,7 +1,6 @@
 # Coordinates
 
-Read this before writing a single layer. Almost every misplaced annotation comes
-from one of the three rules below.
+Use these five rules to place annotations and masks on a screenshot.
 
 ## The frame
 
@@ -51,7 +50,7 @@ ratio, `pan`, or — in a composition — which shot comes first, and the screen
 moves under them: a redaction then covers other pixels. Every window of a
 composition takes the ratio of the first shot, so the other shots are cropped to
 it, and `inspect()` only describes an image rendered alone. Recompute positions
-whenever one of these changes; the app does it for you, the machine door does not.
+whenever one of these changes. The editor updates positions automatically.
 
 ## What inspect gives you
 

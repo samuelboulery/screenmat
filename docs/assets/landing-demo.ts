@@ -1,7 +1,6 @@
 /**
- * La capture brute de la landing : un tableau de bord clair, dessiné une fois
- * ici et écrit dans `public/landing/demo.webp`. La landing la charge comme
- * n'importe quelle capture collée — le moteur ne sait pas que c'est une démo.
+ * Le tableau de bord sert de capture de test pour le collage et l'import
+ * dans scripts/check-site.mjs. La landing page utilise désormais l'herbier.
  *
  *   node docs/assets/landing-demo.ts
  */

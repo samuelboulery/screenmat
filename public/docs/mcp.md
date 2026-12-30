@@ -1,8 +1,7 @@
 # MCP server
 
-`cli/mcp.ts` speaks the Model Context Protocol over stdio. It is the door for an
-agent that has no shell — four tools, no logic of its own: each one calls
-`render()`, `inspect()` or `capture()`.
+The server runs locally over stdio. Its four tools can capture a page,
+inspect an image, list saved styles and render a screenshot.
 
 ## Connecting
 

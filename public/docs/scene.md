@@ -4,9 +4,8 @@ A scene is a serialisable JSON document that describes a whole visual: which
 images, with which settings, in which composition, and which layers on each. It
 is what `--spec` reads and what `render()` accepts.
 
-A style only carries settings. A scene carries the document — which is how the
-machine door reaches everything the app can do, annotations and redaction
-included.
+A style stores reusable settings. A scene also includes the images, layout,
+annotations and redactions.
 
 ## The smallest scene
 
@@ -100,7 +99,7 @@ what makes an export at scale 3 the exact homothety of the preview.
 | `screenRatio` | `auto` `16:10` `16:9` `4:3` `1:1` | `auto` | `browser`, `none` only: ratio of the screen. Anything but `auto` crops the screenshot. |
 | `islandSide` | `left` `right` | `left` | `iphone` lying on its side: the short edge that carries the island. Moves nothing else. |
 | `ratio` | `auto` `4:3` `1:1` `16:9` `9:16` | `4:3` | |
-| `background` | see [below](#background-series) | `mesh` | `image` needs the top-level `background`. |
+| `background` | see [below](#scene-background-series) | `mesh` | `image` needs the top-level `background`. |
 | `theme` | `auto` `light` `dark` | `auto` | |
 | `format` | `png` `webp` | `webp` | |
 | `titleBar` | boolean | `true` | |
@@ -118,7 +117,7 @@ what makes an export at scale 3 the exact homothety of the preview.
 | `contrast` | number | `1` | 0 to 2 |
 | `ditherCell` | number | `0.006` | 0.002 to 0.03. Dithered backgrounds only. |
 | `ditherAngle` | degrees | `45` | 0 to 90. `halftone`, `scanlines`, `crosshatch` and `riso` only. |
-| `palette` | `{ base, accents }` | absent | Frozen background colours — see [palette](#palette). |
+| `palette` | `{ base, accents }` | absent | Frozen background colours — see [palette](#scene-palette). |
 
 `blur`, `shapes`, `shapeOpacity`, `saturation` and `contrast` tune the generated
 background: how soft the mesh is, how many blobs it has, and how the whole
@@ -275,10 +274,9 @@ or `invert` and no `font` is read as the old label — monospace, `size 0.011`,
 a dark plate for `pill` and `badge`, none for `plain`, and a coloured plate
 with contrasting ink when it was inverted.
 
-> **Warning** — Redaction is baked into the pixels under the window clip, never
-> applied as a filter on top. What it covers is genuinely unreadable in the
-> exported file. A `hidden` redaction hides nothing: the layer is skipped
-> entirely, so the pixels underneath stay in the export.
+> **Redaction** is baked into the export. A layer marked `hidden` is skipped,
+> leaving the original pixels visible. Use a solid rectangle for private text
+> and verify its coverage in the exported file.
 
 ### Signed rects
 

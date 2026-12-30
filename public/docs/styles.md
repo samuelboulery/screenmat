@@ -82,8 +82,7 @@ version that keeps `palette` next to `settings` is still read.
 
 ## The file
 
-Nothing new was invented for the machine door: this is exactly what the app
-exports and imports.
+The web editor imports and exports the same JSON file.
 
 ```json
 {

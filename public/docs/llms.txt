@@ -1,21 +1,11 @@
-# screenmat
+# Screenmat
 
-> A local-first tool that turns a raw screenshot into a shareable visual:
-> rounded window frame, generative background derived from the screenshot's own
-> colours, annotations, redaction, multi-shot compositions, high-resolution
-> export. No backend, no account, no network call — except loading a page you
-> explicitly ask it to capture. The same rendering engine is
-> reachable from a Node API, a CLI, and an MCP server — that second door is what
-> this documentation covers.
-
-Everything below is Markdown, served as-is. Fetch a page to read it in full, or
-concatenate all eight for the complete reference (roughly 2000 lines).
+> Frame, annotate and redact screenshots locally. The CLI, Node.js API and MCP
+> server use the same renderer as the browser editor.
 
 ## Docs
 
-- [Overview](/docs/overview.md): what the machine door is, requirements, a
-  60-second quickstart in all three modes, and which settings each façade can
-  reach.
+- [Overview](/docs/overview.md): requirements, quickstart and supported settings.
 - [CLI](/docs/cli.md): the four command forms, URL capture, every flag with its
   default and bounds, output paths, the `--json` result shape, exit codes and error messages.
 - [MCP server](/docs/mcp.md): how to register the server, the write guard
@@ -38,6 +28,4 @@ concatenate all eight for the complete reference (roughly 2000 lines).
 
 ## Optional
 
-- [Web app](/app/): the human door. One workspace — images on the left, a contextual
-  inspector on the right, Styles and Export menus on top, History in a drawer —
-  and the place where a style is created in the first place.
+- [Web editor](/app/): prepare a screenshot or export a reusable style.

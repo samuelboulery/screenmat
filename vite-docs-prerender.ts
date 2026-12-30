@@ -212,8 +212,8 @@ function withCopyButton(nodes: El[], slug: string): El[] {
 /** `slug` vide = le sommaire servi sur `/docs/`. */
 function fill(template: string, docs: Doc[], slug: string, siteUrl: string): string {
   const doc = docs.find((candidate) => candidate.slug === slug)
-  const title = doc ? `${doc.title} — screenmat docs` : 'screenmat — machine door'
-  const description = clamp(doc?.description ?? 'Reference for the screenmat Node API, CLI and MCP server.')
+  const title = doc ? `${doc.title} — Screenmat docs` : 'Screenmat documentation'
+  const description = clamp(doc?.description ?? 'Guides and examples for the Screenmat CLI, Node.js API and MCP server.')
   const url = `${siteUrl}/docs/${slug ? `${slug}/` : ''}`
   const body = doc ? [{ tag: 'section', attrs: { class: 'page', id: slug }, children: doc.body }] : summaryPage(docs)
 
@@ -237,11 +237,11 @@ function summaryPage(docs: Doc[]): El[] {
       tag: 'section',
       attrs: { class: 'page', id: 'index' },
       children: [
-        { tag: 'h1', attrs: { id: 'index' }, children: ['screenmat documentation'] },
+        { tag: 'h1', attrs: { id: 'index' }, children: ['Screenmat documentation'] },
         {
           tag: 'p',
           children: [
-            'The machine door — a Node API, a command line and an MCP server, all driving the same renderer as the web app.',
+            'Automate screenshot capture and editing with the CLI, Node.js API or MCP server.',
           ],
         },
         {

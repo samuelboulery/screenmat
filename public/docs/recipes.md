@@ -48,7 +48,7 @@ and you do not want a noisy diff. Drop the seed and you get a new one each run.
     {
       "input": "dashboard.png",
       "layers": [
-        { "kind": "redaction", "redaction": "blur", "rect": { "x": 0.10, "y": 0.22, "w": 0.30, "h": 0.03 } },
+        { "kind": "redaction", "redaction": "solid", "rect": { "x": 0.10, "y": 0.22, "w": 0.30, "h": 0.03 } },
         { "kind": "redaction", "redaction": "solid", "rect": { "x": 0.62, "y": 0.71, "w": 0.22, "h": 0.04 } }
       ]
     }
@@ -60,11 +60,9 @@ and you do not want a noisy diff. Drop the seed and you get a new one each run.
 pnpm cli --spec redact.json
 ```
 
-`blur` and `pixel` sample the pixels underneath; `solid` covers them flat. All
-three are **baked into the exported pixels**, so what they hide is genuinely
-gone from the file — not merely covered by a filter someone could peel off.
-Keep the default `"redactionShape": "rect"` over text: an `ellipse` leaves the
-corners of its box untouched.
+For secrets, use `solid` and keep the default rectangular shape. Cover the
+full text, including its edges, and check the export. Blur and pixelation
+can leave details visible. An ellipse leaves the corners exposed.
 
 ## Point at something
 
@@ -215,9 +213,9 @@ from `(x, y)` to `(x + w, y + h)`. Do not normalise the rect.
 The returned `format` says so, and the file name follows it — better than a
 `.webp` that is really a PNG.
 
-**A setting I passed had no effect.** Check it exists on the façade you used:
+**A setting I passed had no effect.** Check the [supported settings](#overview-supported-settings).
 `blur`, `shapes`, `shapeOpacity`, `saturation` and `contrast` have no CLI flag
-and no MCP parameter. See the [capability table](#overview-which-facade-reaches-what).
+and no MCP parameter.
 
 **A value came out different from what I sent.** Out-of-range values are
 clamped, and unknown enum values fall back to their default. The resolved

@@ -1,7 +1,7 @@
 import type { coreEn } from './core.en.ts'
 
 export const coreFr: typeof coreEn = {
-  title: 'screenmat — éditeur',
+  title: 'Screenmat — éditeur',
   topBar: {
     local: 'LOCAL',
     docs: 'Doc dev',

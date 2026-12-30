@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import ShotThumbnail from './ShotThumbnail.tsx'
 import LayersPanel, { type LayersPanelProps } from './LayersPanel.tsx'
 import { AddIcon, CaptureTabIcon, NewSessionIcon } from './icons.tsx'
 import { CheckBox, IconButton, Panel, SELECTED, Section, Segmented } from './ui.tsx'
@@ -41,7 +42,7 @@ export default function ImagesPanel(props: ImagesPanelProps) {
   ] as const
 
   return (
-    <Panel className="absolute top-4 bottom-4 left-5 z-10 flex w-60 flex-col gap-4 overflow-hidden p-4">
+    <Panel className="flex flex-col gap-4">
       <Section
         title={m.workspace.images.heading(shots.length)}
         aside={
@@ -99,11 +100,7 @@ export default function ImagesPanel(props: ImagesPanelProps) {
                       : 'border-transparent text-ink-soft hover:bg-ink/[.03] hover:text-ink'
                   }`}
                 >
-                  <img
-                    src={shot.image.src}
-                    alt=""
-                    className="h-7 w-11 shrink-0 rounded-xs border border-hairline object-cover"
-                  />
+                  <ShotThumbnail shot={shot} />
                   <span className="t-ui min-w-0 flex-1 truncate">{shot.name}</span>
                   {status && status !== 'queued' && (
                     <span className="t-mono-micro shrink-0 text-dim">{status}</span>

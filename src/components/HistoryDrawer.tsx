@@ -63,7 +63,7 @@ export default function HistoryDrawer({
       // remplit entièrement.
       onClick={(event) => event.target === event.currentTarget && onClose()}
       aria-label={m.workspace.history.title}
-      className="panel fixed inset-y-0 right-0 left-auto m-0 bg-panel-solid h-full max-h-none w-[min(640px,100vw)] max-w-none rounded-none border-y-0 border-r-0 p-0 text-ink backdrop:bg-stage/60"
+      className="history panel fixed inset-y-0 right-0 left-auto m-0 bg-panel-solid h-full max-h-none w-[min(640px,100vw)] max-w-none rounded-none border-y-0 border-r-0 p-0 text-ink backdrop:bg-stage/60"
     >
       {/* Fermé, rien de monté : aucune miniature chargée pour rien. */}
       {open && (
@@ -88,7 +88,7 @@ export default function HistoryDrawer({
               </option>
             ))}
           </select>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex flex-wrap items-center gap-3">
             <div className="relative">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-dim" />
               <input
@@ -120,7 +120,7 @@ export default function HistoryDrawer({
             <p className="t-body max-w-[46ch] text-ink-soft">{m.workspace.history.emptyBody}</p>
           </div>
         ) : (
-        <div className="grid auto-rows-[180px] grid-cols-2 gap-4">
+        <div className="grid auto-rows-[180px] grid-cols-1 gap-4 min-[460px]:grid-cols-2">
           {visible.map((entry) => (
             <button
               key={entry.id}

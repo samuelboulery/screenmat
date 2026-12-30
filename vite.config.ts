@@ -5,6 +5,7 @@ import { docsPrerender } from './vite-docs-prerender.ts'
 import { landingFr } from './vite-landing-fr.ts'
 import { readFileSync } from 'node:fs'
 import { withVersion } from './src/landing/version.ts'
+import { withIcons } from './vite-icons.ts'
 
 /**
  * L'origine du site, sans barre finale. C'est la seule place où le domaine
@@ -26,6 +27,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     landingFr(),
+    { name: 'screenmat:icons', transformIndexHtml: { order: 'pre', handler: html => withIcons(html) } },
     // Après `landingFr` (`order: 'pre'`) : `/fr/` reçoit aussi la version.
     { name: 'screenmat:version', transformIndexHtml: (html: string) => withVersion(html, VERSION) },
     docsPrerender({ siteUrl: SITE_URL }),

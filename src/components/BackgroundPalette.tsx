@@ -1,4 +1,4 @@
-import { AddIcon } from './icons.tsx'
+import { AddIcon, CancelIcon } from './icons.tsx'
 import { m } from '../lib/i18n/index.ts'
 import { MAX_PALETTE_ACCENTS, withAccent, withColor, withoutAccent } from '../lib/styles.ts'
 import type { Palette } from '../types.ts'
@@ -68,7 +68,7 @@ export default function BackgroundPalette({ palette, frozen, onChange }: Backgro
   )
 }
 
-/** Un carré de la palette : cliquer l'ouvre, le `×` le retire quand il peut. */
+/** Un carré de la palette et son bouton de retrait. */
 function ColorTile({
   color,
   label,
@@ -105,7 +105,7 @@ function ColorTile({
           onClick={onRemove}
           className="absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full border border-hairline bg-stage text-[10px] text-ink-soft opacity-0 transition-opacity duration-140 group-hover:opacity-100 hover:text-danger focus-visible:opacity-100"
         >
-          ×
+          <CancelIcon className="size-3" aria-hidden />
         </button>
       )}
     </span>

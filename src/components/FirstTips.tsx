@@ -41,7 +41,7 @@ export default function FirstTips() {
   }
 
   return (
-    <Panel className="pointer-events-auto flex items-center gap-4 rounded-lg py-1.5 pr-1.5 pl-4">
+    <Panel className="tips pointer-events-auto flex items-center gap-4 rounded-lg py-1.5 pr-1.5 pl-4">
       {TIPS.map((tip) => (
         <span key={tip.keys} className="t-ui-small flex items-center gap-1.5 whitespace-nowrap text-ink-soft">
           <Keys shortcut={tip.keys} className="text-ink" />

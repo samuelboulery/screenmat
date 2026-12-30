@@ -123,9 +123,9 @@ export const workspaceEn = {
     fallback: 'Confirm',
     cancel: 'Cancel',
     reopen: {
-      title: 'Replace the current images?',
-      body: 'Reopening this export closes the images and layers you are working on.',
-      action: 'Reopen',
+      title: 'Reopen the original?',
+      body: 'The original capture opens without annotations or masks and replaces any current work. Check private details before exporting again.',
+      action: 'Open original',
     },
     purge: {
       title: 'Delete the oldest exports?',

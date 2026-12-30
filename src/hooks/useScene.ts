@@ -57,23 +57,23 @@ export function useScene(input: SceneInput) {
       first.image.naturalWidth,
       first.image.naturalHeight,
       settings,
-      1,
+      scale,
       composition,
       composed.map((shot) => shot.placement ?? DEFAULT_PLACEMENT),
     )
-  }, [composed, settings, composition])
+  }, [composed, settings, composition, scale])
 
   /** Ce que le fichier fera, à l'échelle choisie. Affiché par le filmstrip. */
   const output = useMemo(
     () =>
       geometry
         ? {
-            width: geometry.width * scale,
-            height: Math.round(geometry.height * scale),
+            width: geometry.width,
+            height: geometry.height,
             format: settings.format,
           }
         : null,
-    [geometry, scale, settings.format],
+    [geometry, settings.format],
   )
 
   return { composed, scene, geometry, output }

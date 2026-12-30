@@ -25,8 +25,57 @@ if (doc.childElementCount === 0) {
   note.textContent = 'Documentation unavailable — the page was served without its prerendered content.'
   doc.append(note)
 } else {
+  wireNavigation()
+  wireOverflow()
   wireCopy()
   wireSpy()
+}
+
+function wireNavigation(): void {
+  const home = document.querySelector<HTMLAnchorElement>('.word[href="/"]')
+  try {
+    if (home && localStorage.getItem('sm-lang') === 'fr') home.href = '/fr/'
+  } catch (error) {
+    console.warn('Using default homepage', error)
+  }
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('.manual-bar nav a, #toc .is-open > a')) {
+    if (link.pathname === location.pathname && !link.search) link.setAttribute('aria-current', 'page')
+  }
+  const sub = toc.querySelector('.toc-sub')
+  const item = sub?.parentElement
+  if (!sub || !item) return
+
+  // Un seul sommaire de section, sous le chapitre actif sur ordinateur et
+  // dépliable après la liste des chapitres sur un écran étroit.
+  const compact = matchMedia('(max-width: 900px)')
+  const details = document.createElement('details')
+  const summary = document.createElement('summary')
+  summary.textContent = 'On this page'
+  details.className = 'sections'
+  details.append(summary)
+  const arrange = () => {
+    if (compact.matches) {
+      details.append(sub)
+      toc.append(details)
+    } else {
+      item.append(sub)
+      details.remove()
+    }
+  }
+  compact.addEventListener('change', arrange)
+  if (compact.matches) arrange()
+}
+
+/** Un tableau ou un exemple trop large doit défiler au clavier, sans ajouter
+ *  d'arrêt de tabulation lorsqu'il tient déjà dans la page. */
+function wireOverflow(): void {
+  const observer = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      if (target.scrollWidth > target.clientWidth) target.setAttribute('tabindex', '0')
+      else target.removeAttribute('tabindex')
+    }
+  })
+  for (const block of doc.querySelectorAll('.table-scroll, pre')) observer.observe(block)
 }
 
 /* — Repérage dans le défilement ——————————————————————————————————————— */
@@ -47,7 +96,11 @@ function wireSpy(): void {
       current = mark
     }
     for (const link of toc.querySelectorAll<HTMLAnchorElement>('a')) {
-      link.classList.toggle('is-active', link.dataset.target === current.id)
+      const active = link.dataset.target === current.id
+      link.classList.toggle('is-active', active)
+      if (!link.classList.contains('toc-item')) continue
+      if (active) link.setAttribute('aria-current', 'location')
+      else link.removeAttribute('aria-current')
     }
   }
 
@@ -81,6 +134,9 @@ async function fetchSource(slug: string): Promise<string> {
 }
 
 function wireCopy(): void {
+  for (const button of doc.querySelectorAll('[data-copy-code], [data-copy-page]')) {
+    button.setAttribute('aria-live', 'polite')
+  }
   document.addEventListener('click', (event) => {
     const button = (event.target as Element | null)?.closest('button')
     if (!(button instanceof HTMLButtonElement)) return

@@ -1,17 +1,14 @@
-import '../index.css'
 import './landing.css'
+import { print } from './print.ts'
+import { album } from './album.ts'
+import { chapters } from './chapters.ts'
+import { developers } from './developers.ts'
 import { m, setLang } from '../lib/i18n/index.ts'
 import { MAC, keyLabel } from '../lib/keys.ts'
 import { THEME_KEY, resolveTheme, type Theme } from '../lib/theme.ts'
 import { PAGE_LANG, wireLang } from './lang.ts'
 
-/* La landing est du HTML statique : ce module ne fait que le thème et la langue, puis charge
-   la vitrine — et avec elle le moteur de rendu — une fois la page peinte. Le
-   titre est le LCP, pas le canvas. Pas de React ici. */
-
-const SUN =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-2.93 1.41-1.41m11.32-11.32 1.41-1.41M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41"/></svg>'
-const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>'
+/* Les gestes du premier écran sont légers. Le moteur de rendu suit la première peinture. */
 
 function stored(): string | null {
   try {
@@ -24,8 +21,7 @@ function stored(): string | null {
 
 function apply(theme: Theme, button: HTMLButtonElement) {
   document.documentElement.dataset.theme = theme
-  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#121110' : '#f3f2ee')
-  button.innerHTML = theme === 'dark' ? SUN : MOON
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#121110' : '#ffffff')
   button.setAttribute('aria-label', theme === 'dark' ? m.landing.toLight : m.landing.toDark)
 }
 
@@ -50,6 +46,18 @@ function themeToggle() {
 setLang(PAGE_LANG)
 wireLang()
 themeToggle()
+print()
+album()
+chapters()
+developers()
+
+const privacy = document.querySelector<HTMLDetailsElement>('#privacy')
+function revealPrivacy() {
+  if (privacy && location.hash === '#privacy') privacy.open = true
+}
+revealPrivacy()
+addEventListener('hashchange', revealPrivacy)
+document.querySelector('[href="#privacy"]')?.addEventListener('click', () => { if (privacy) privacy.open = true })
 
 // Le HTML est écrit pour un Mac. Ailleurs, ⌘ n'existe pas : les touches citées
 // (`data-keys`) se réécrivent pour le clavier de la plateforme.

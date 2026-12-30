@@ -1,116 +1,84 @@
-import { CaptureTabIcon, CopiedIcon, PickFileIcon, SaveStyleIcon } from './icons.tsx'
-import { Button, ErrorNote, MonoLabel } from './ui.tsx'
+import { useState } from 'react'
+import { CaptureTabIcon, CollapsedIcon, CopiedIcon, LocalIcon, PickFileIcon, RedoIcon, SaveStyleIcon } from './icons.tsx'
+import Keys from './Keys.tsx'
+import { Button, ErrorNote } from './ui.tsx'
 import type { HistoryMeta } from '../lib/store.ts'
 import { m } from '../lib/i18n/index.ts'
-import { MAC } from '../lib/keys.ts'
 
 type ImportScreenProps = {
   dragging: boolean
   error: string | null
-  /** Le dernier style appliqué, s'il existe encore. */
   lastStyle: string | null
-  /** Vrai une fois ce style appliqué : il vaudra pour la prochaine image. */
   lastStyleArmed: boolean
   recents: readonly HistoryMeta[]
   onPick: () => void
-  /** Absent là où le navigateur ne sait pas partager un onglet. */
+  onExample: () => Promise<void>
+  onRedo?: () => void
   onCaptureTab?: () => void
   onUseLastStyle: () => void
   onOpenRecent: (id: string) => void
 }
 
-/** Quatre emplacements : les vides restent dessinés tant que rien ne les remplit. */
-const RECENT_SLOTS = 4
-
-/** Premier écran, aucune image chargée. Une seule action évidente. */
-export default function ImportScreen({
-  dragging,
-  error,
-  lastStyle,
-  lastStyleArmed,
-  recents,
-  onPick,
-  onCaptureTab,
-  onUseLastStyle,
-  onOpenRecent,
-}: ImportScreenProps) {
-  const slots = Array.from({ length: RECENT_SLOTS }, (_, index) => recents[index] ?? null)
-
+function Recent({ recents, onOpenRecent }: Pick<ImportScreenProps, 'recents' | 'onOpenRecent'>) {
+  if (recents.length === 0) return null
   return (
-    // Ancré sous la barre haute, pas sur le viewport entier : centré sur tout
-    // l'écran, le titre passait derrière la barre dès que la fenêtre raccourcit.
-    // Et `min-h` plutôt que `h` : un centrage flex qui déborde vers le haut
-    // n'est rattrapable par aucun scroll.
-    <div className="stage-grain absolute inset-x-0 top-[58px] bottom-0 flex flex-col items-center justify-center-safe gap-11 overflow-y-auto px-5 py-8">
-      <div
-        className={`flex min-h-[372px] w-[720px] max-w-full shrink-0 flex-col items-center justify-center gap-5 rounded-xl border border-dashed p-8 transition-colors duration-140 ${
-          dragging ? 'border-accent/45 bg-accent/5' : 'border-ink/[.16] bg-ink/[.02]'
-        }`}
-      >
-        <span className="rounded-md border border-accent/30 bg-accent/[.08] px-4 py-3 font-mono text-[15px] text-accent-ink">
-          {MAC ? '⌘ V' : 'Ctrl + V'}
-        </span>
-        <h1 className="t-headline text-[34px]">{m.core.shortcuts.paste}</h1>
-        <p className="text-[14px] text-ink-soft">{m.workspace.importScreen.drop}</p>
-        <div className="flex items-center gap-2.5">
-          <Button variant="primary" onClick={onPick}>
-            <PickFileIcon />
-            {m.workspace.importScreen.pick}
-          </Button>
-          {onCaptureTab && (
-            <Button onClick={onCaptureTab}>
-              <CaptureTabIcon />
-              {m.workspace.importScreen.captureTab}
-            </Button>
-          )}
-          {/* Sans image, appliquer un style ne se voit pas : le bouton dit donc
-              lui-même qu'il est pris, et pour quoi. */}
-          <Button onClick={onUseLastStyle} disabled={!lastStyle}>
-            {lastStyleArmed ? <CopiedIcon /> : <SaveStyleIcon />}
-            <span className="max-w-56 truncate">
-              {lastStyleArmed ? m.workspace.importScreen.ready(lastStyle) : m.workspace.importScreen.lastStyle}
-            </span>
-          </Button>
-        </div>
-        {error && <ErrorNote>{error}</ErrorNote>}
-      </div>
-
-      <div className="w-[720px] max-w-full shrink-0 space-y-3">
-        <MonoLabel>{m.workspace.importScreen.recent}</MonoLabel>
-        {/* Quatre cases vides se lisaient comme un chargement bloqué. Tant qu'il
-            n'y a rien, une phrase ; les emplacements reviennent au premier export. */}
-        {recents.length === 0 ? (
-          <p className="t-ui text-dim">{m.workspace.importScreen.recentEmpty}</p>
-        ) : (
-        <div className="grid grid-cols-4 gap-4">
-          {slots.map((entry, index) =>
-            entry ? (
-              <button
-                key={entry.id}
-                type="button"
-                onClick={() => onOpenRecent(entry.id)}
-                title={entry.name}
-                className="relative h-[106px] overflow-hidden rounded-md border border-hairline bg-sunken"
-              >
-                <img src={entry.thumbnail} alt="" className="size-full object-cover" />
-                {/* Voile de lisibilité : sans lui, la métadonnée blanche
-                    disparaît sur un screenshot clair. */}
-                <span className="absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-stage/85 to-transparent" />
-                <span className="t-mono-micro absolute right-2 bottom-1.5 left-2 flex justify-between text-ink/75">
-                  <span className="truncate">{entry.name}</span>
-                  <span>{entry.ratio}</span>
-                </span>
-              </button>
-            ) : (
-              <div
-                key={`empty-${index}`}
-                className="h-[106px] rounded-md border border-hairline bg-ink/[.03]"
-              />
-            ),
-          )}
-        </div>
+    <section className="recents">
+      <h2>{m.workspace.importScreen.recent}</h2>
+      <div>
+        {recents.map(entry =>
+          <button key={entry.id} type="button" onClick={() => onOpenRecent(entry.id)} title={entry.name}>
+            <img src={entry.thumbnail} alt="" />
+            <span className="truncate">{entry.name}</span>
+            <span>{entry.ratio}</span>
+          </button>
         )}
       </div>
+    </section>
+  )
+}
+
+function Options(props: ImportScreenProps) {
+  const t = m.workspace.importScreen
+  return (
+    <div className="pick">
+      <Button variant="primary" onClick={props.onPick}><PickFileIcon />{t.pick}</Button>
+      {props.onCaptureTab && <Button onClick={props.onCaptureTab}><CaptureTabIcon />{t.captureTab}</Button>}
+      {props.onRedo && <Button onClick={props.onRedo}><RedoIcon />{m.core.shortcuts.redo}</Button>}
+      {props.lastStyle && (
+        <Button onClick={props.onUseLastStyle}>
+          {props.lastStyleArmed ? <CopiedIcon /> : <SaveStyleIcon />}
+          <span className="max-w-56 truncate">
+            {props.lastStyleArmed ? t.ready(props.lastStyle) : t.lastStyle}
+          </span>
+        </Button>
+      )}
     </div>
+  )
+}
+
+export default function ImportScreen(props: ImportScreenProps) {
+  const t = m.editor
+  const [busy, setBusy] = useState(false)
+  const open = async () => {
+    setBusy(true)
+    try { await props.onExample() }
+    finally { setBusy(false) }
+  }
+  return (
+    <main className="welcome" data-dragging={props.dragging}>
+      <section>
+        <div className="paste"><Keys shortcut="⌘V" /></div>
+        <h1>{t.paste}</h1>
+        <p>{t.drop}</p>
+        <Options {...props} />
+        <small><LocalIcon />{t.local}</small>
+        {props.error && <div role="alert"><ErrorNote>{props.error}</ErrorNote></div>}
+      </section>
+      <button type="button" className="example" onClick={open} disabled={busy}>
+        <span className="sample"><img src="/landing/source.webp" alt="" width="2040" height="1236" /></span>
+        <span>{busy ? t.loading : t.example} <CollapsedIcon /></span>
+      </button>
+      <Recent {...props} />
+    </main>
   )
 }

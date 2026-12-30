@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#f3f2ee" />
+    <meta name="theme-color" content="#ffffff" />
     <!-- Thème posé avant le premier rendu, comme dans l'éditeur : le choix
          mémorisé, sinon le système. `src/landing/main.ts` prend la suite. -->
     <script>
@@ -14,13 +14,13 @@
         try { t = localStorage.getItem('sm-theme') } catch (e) { /* stockage bloqué : on suit le système */ }
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = t
-        document.querySelector('meta[name="theme-color"]').content = t === 'dark' ? '#121110' : '#f3f2ee'
+        document.querySelector('meta[name="theme-color"]').content = t === 'dark' ? '#121110' : '#ffffff'
       })()
     </script>
-    <!-- Le LCP est le titre, en Unbounded : sa police part la première. -->
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/unbounded-800-latin.woff2" crossorigin />
+    <!-- La police du titre et les caractères de la fiche illustrée sont locaux. -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/newsreader.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/space-grotesk-latin.woff2" crossorigin />
-    <title data-i18n="meta.title">screenmat — turn a screenshot into a shareable visual</title>
+    <title data-i18n="meta.title">Screenmat — turn a screenshot into a shareable visual</title>
     <meta name="description" data-i18n-attr="content:meta.description" content="Paste a screenshot: screenmat frames it, paints a background from its own colours, annotates, redacts and exports it — entirely in your browser. Also a CLI, a Node API and an MCP server." />
     <!-- `%SITE_URL%` est substitué au build par `vite-docs-prerender.ts` : le
          domaine n'est écrit qu'une fois, dans `vite.config.ts`. -->
@@ -29,23 +29,23 @@
     <link rel="alternate" hreflang="fr" href="%SITE_URL%/fr/" />
     <link rel="alternate" hreflang="x-default" href="%SITE_URL%/" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="screenmat" />
-    <meta property="og:title" data-i18n-attr="content:meta.title" content="screenmat — turn a screenshot into a shareable visual" />
+    <meta property="og:site_name" content="Screenmat" />
+    <meta property="og:title" data-i18n-attr="content:meta.title" content="Screenmat — turn a screenshot into a shareable visual" />
     <meta property="og:description" data-i18n-attr="content:meta.social" content="macOS-style window, generative background derived from the screenshot's own colours, annotations, redaction. No backend, no account, no upload — your images never leave the browser." />
     <meta property="og:url" content="%SITE_URL%/" />
     <meta property="og:image" content="%SITE_URL%/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="675" />
-    <meta property="og:image:alt" data-i18n-attr="content:meta.imageAlt" content="A screenshot framed in a rounded macOS-style window over a generative background." />
+    <meta property="og:image:alt" data-i18n-attr="content:meta.imageAlt" content="Screenmat frames a red poppy in colours drawn from its petals." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" data-i18n-attr="content:meta.title" content="screenmat — turn a screenshot into a shareable visual" />
+    <meta name="twitter:title" data-i18n-attr="content:meta.title" content="Screenmat — turn a screenshot into a shareable visual" />
     <meta name="twitter:description" data-i18n-attr="content:meta.social" content="macOS-style window, generative background derived from the screenshot's own colours, annotations, redaction. No backend, no account, no upload — your images never leave the browser." />
     <meta name="twitter:image" content="%SITE_URL%/og.jpg" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
-        "name": "screenmat",
+        "name": "Screenmat",
         "applicationCategory": "DesignApplication",
         "operatingSystem": "Any",
         "url": "%SITE_URL%/",
@@ -54,134 +54,234 @@
       }
     </script>
   </head>
-  <body class="stage-grain landing-gutter">
-    <header class="mx-auto flex h-20 max-w-[1330px] items-center gap-8">
-      <a href="/" data-home class="flex items-center gap-2.5 text-[17px] font-semibold tracking-tight">
-        <svg viewBox="0 0 32 32" class="size-7" aria-hidden="true"><path d="M7 13V7h6M19 7h6v6M25 19v6h-6M13 25H7v-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" /></svg>
-        screenmat
+<body id="haut">
+<header>
+  <a href="/" data-home class="brand"><img src="/brand/plein.svg" width="34" height="34" alt="">Screenmat</a>
+  <nav data-i18n-attr="aria-label:nav.label" aria-label="Sections">
+    <a href="#edition" data-i18n="nav.edit">Annotate</a>
+    <a href="#serie" data-i18n="nav.series">Series</a>
+    <a href="#formats">Formats</a>
+    <a href="#how" data-i18n="nav.try">Try it</a>
+    <a href="#dev">CLI &amp; MCP</a>
+    <a href="/docs/" data-i18n="nav.docs">Docs</a>
+  </nav>
+  <div class="access">
+    <a href="/fr/" lang="fr" hreflang="fr" data-lang-switch="fr" aria-label="Passer en français">FR</a>
+    <button type="button" data-theme-toggle class="theme-toggle" data-i18n-attr="aria-label:nav.theme" aria-label="Switch theme"><i data-icon="sun"></i><i data-icon="moon"></i></button>
+    <a class="action" href="/app/"><span data-i18n="cta.open">Open editor</span></a>
+  </div>
+</header>
+<main>
+  <section class="intro" aria-labelledby="titre">
+    <h1 id="titre" data-i18n="hero.title">Your screenshot sets the tone.</h1>
+    <p data-i18n="hero.lead">Screenmat draws colours from your screenshot to frame it.</p>
+    <div class="exhibit">
+      <figure>
+        <div class="print">
+          <img class="source" src="/landing/source.webp" width="2040" height="1236" data-i18n-attr="alt:hero.image" alt="A red poppy on a sky-blue page in the Flora herbarium">
+          <div class="proof">
+            <img class="current" src="/landing/red.webp" width="1600" height="1143" fetchpriority="high" data-i18n-attr="alt:hero.print" alt="The screenshot framed by Screenmat">
+          </div>
+          <div class="sample" aria-hidden="true"></div>
+          <div class="guides" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <figcaption>
+          <a class="line" href="/app/?demo=1" data-demo><i data-icon="edit"></i><span data-i18n="hero.edit">Edit example</span></a>
+          <a class="line download" href="/landing/red.webp" download="Flora-Screenmat.webp"><span data-i18n="hero.download">Download</span> <i data-icon="download"></i></a>
+        </figcaption>
+      </figure>
+      <div class="palette" role="group" data-i18n-attr="aria-label:hero.colors" aria-label="Choose the dominant colour" hidden>
+        <div class="colors">
+          <button data-color="red" data-x=".5603" data-y=".5769" data-i18n-attr="aria-label:hero.red" aria-label="Vermilion" aria-pressed="true" style="--color:#bc250e"></button>
+          <button data-color="wine" data-x=".7157" data-y=".3188" data-i18n-attr="aria-label:hero.wine" aria-label="Carmine" aria-pressed="false" style="--color:#81060a"></button>
+          <button data-color="ochre" data-x=".7103" data-y=".4126" data-i18n-attr="aria-label:hero.ochre" aria-label="Ochre" aria-pressed="false" style="--color:#946e2f"></button>
+          <button data-color="blue" data-x=".2632" data-y=".2435" data-i18n-attr="aria-label:hero.blue" aria-label="Sky" aria-pressed="false" style="--color:#afcede"></button>
+        </div>
+        <span data-i18n="hero.palette">Extracted palette</span>
+      </div>
+      <button class="compare" hidden>
+        <span class="overlap" aria-hidden="true"></span>
+        <span class="label" data-i18n="hero.original">Show original</span>
+      </button>
+    </div>
+  </section>
+  <section id="edition" aria-labelledby="edit-title">
+    <div class="demonstration">
+      <div class="detail">
+        <div class="lens">
+          <img loading="lazy" src="/landing/annotated.webp" width="1600" height="1051" data-i18n-attr="alt:notes.img" alt="An arrow points to the stamens. The location is blurred and the contact address is covered.">
+          <canvas hidden data-i18n-attr="aria-label:notes.preview" aria-label="Annotated specimen preview" role="img"></canvas>
+          <img class="unmarked" loading="lazy" src="/landing/unmarked.webp" width="1600" height="1051" alt="">
+        </div>
+      </div>
+      <div class="choices">
+        <h2 id="edit-title"><span data-i18n="notes.first">Every detail</span> <br><span data-i18n="notes.second">counts.</span></h2>
+        <p data-i18n="notes.lead">Add a label to explain, an arrow to guide. Keep private details to yourself.</p>
+        <fieldset hidden>
+          <legend data-i18n="notes.legend">Edit the poppy specimen</legend>
+          <div class="caption"><label for="legend" data-i18n="notes.text">Text</label><input id="legend" data-i18n-attr="value:notes.caption" value="Stamens" maxlength="18" spellcheck="false" autocomplete="off"></div>
+          <label><input type="checkbox" checked data-layer="2"><span data-i18n="notes.arrow">Point to the stamens</span></label>
+          <label><input type="checkbox" checked data-layer="0"><span data-i18n="notes.blur">Blur the location</span></label>
+          <label><input type="checkbox" checked data-layer="1"><span data-i18n="notes.mask">Cover the address</span></label>
+        </fieldset>
+        <a class="line edit-notes" href="/app/?demo=notes"><span data-i18n="notes.edit">Edit layers</span></a>
+      </div>
+    </div>
+  </section>
+  <section id="serie" aria-labelledby="album-title">
+    <div class="words">
+      <h2 id="album-title"><span data-i18n="series.first">One style,</span> <br><span data-i18n="series.second">a whole series.</span></h2>
+      <p data-i18n="series.lead">Set the frame once. Each screenshot keeps its own colours. Flip through the herbarium, then export all three images in a single ZIP file.</p>
+    </div>
+    <div id="album" tabindex="0" role="region" data-i18n-attr="aria-label:series.label" aria-label="Flora herbarium. Use the left and right arrows to browse." >
+      <div class="sheet" data-i18n-attr="data-name:series.poppy" data-name="Poppy"><img src="/landing/print-source.webp" loading="lazy" width="1600" height="1200" data-i18n-attr="alt:series.red" alt="Red poppy against a blue sky"></div>
+      <div class="sheet" data-name="Iris"><img src="/landing/print-iris.webp" loading="lazy" width="1600" height="1200" data-i18n-attr="alt:series.blue" alt="Indigo iris on cream"></div>
+      <div class="sheet" data-name="Cosmos"><img src="/landing/print-cosmos.webp" loading="lazy" width="1600" height="1200" data-i18n-attr="alt:series.orange" alt="Orange cosmos on pink"></div>
+    </div>
+    <div class="browse">
+      <div role="group" data-i18n-attr="aria-label:series.browse" aria-label="Browse the series">
+        <button data-step="-1" data-i18n-attr="aria-label:series.prev" aria-label="Previous image"><i data-icon="previous"></i></button>
+        <output aria-live="polite" aria-atomic="true"><span>1</span> / 3<span> · <span data-i18n="series.poppy">Poppy</span></span></output>
+        <button data-step="1" data-i18n-attr="aria-label:series.next" aria-label="Next image"><i data-icon="next"></i></button>
+      </div>
+      <a class="line edit-gallery" href="/app/?demo=gallery"><span data-i18n="series.edit">Open all three screenshots</span></a>
+    </div>
+  </section>
+  <section id="formats" aria-labelledby="format-title">
+    <div class="words">
+      <h2 id="format-title"><span data-i18n="formats.first">From desktop</span> <br><span data-i18n="formats.second">to pocket.</span></h2>
+      <p data-i18n="formats.lead">A laptop for your portfolio, a square for a post, a phone for a story. Download the format you need.</p>
+    </div>
+    <div class="series">
+      <a href="/landing/wide.webp" download="Flora-paysage.webp">
+        <img src="/landing/wide.webp" loading="lazy" width="1600" height="900" data-i18n-attr="alt:formats.mac" alt="Flora displayed on a laptop">
+        <span><span data-i18n="formats.wide">Landscape</span> <small>16:9</small><i data-icon="download"></i></span>
       </a>
-      <nav class="ml-auto flex items-center gap-6 text-[14px] text-ink-soft" data-i18n-attr="aria-label:nav.label" aria-label="Sections">
-        <a href="#how" class="hover:text-ink max-md:hidden" data-i18n="nav.how">How it works</a>
-        <a href="#dev" class="hover:text-ink max-md:hidden" data-i18n="nav.dev">Developers</a>
-        <a href="/docs/" class="hover:text-ink max-md:hidden">Docs</a>
-        <!-- L'autre langue, écrite dans sa langue. `/fr/` est cette même page,
-             traduite au build par `vite-landing-fr.ts`. -->
-        <a href="/fr/" lang="fr" hreflang="fr" data-lang-switch="fr" class="grid size-9 place-items-center rounded-xs border border-hairline font-mono text-[12px] text-ink" aria-label="Passer en français">FR</a>
-        <button type="button" data-theme-toggle class="theme-toggle grid size-9 place-items-center rounded-xs border border-hairline text-ink" data-i18n-attr="aria-label:nav.theme" aria-label="Switch theme"></button>
-        <a href="/app/" class="sheen bg-accent rounded-xs px-4 py-2.5 text-[14px] font-semibold whitespace-nowrap text-stage" data-i18n="cta.open">Open the editor</a>
-      </nav>
-    </header>
-
-    <main>
-      <section class="mx-auto grid max-w-[1330px] items-center gap-12 py-10 md:min-h-[calc(100vh-80px)] md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-18">
-        <div class="flex flex-col gap-6">
-          <span class="t-mono-label" data-i18n="hero.label">Screenshot → shareable visual</span>
-          <h1 class="t-headline text-[clamp(30px,3vw,42px)] text-balance" data-i18n="hero.title">Raw screenshot in. Shareable visual out.</h1>
-          <p class="max-w-[44ch] text-[17px] leading-relaxed text-ink-soft" data-i18n="hero.lead">
-            Paste a screenshot. screenmat frames it, paints a background from its own colours, lets you point at
-            things and blur the rest — then exports it. All in your browser.
-          </p>
-          <div class="flex flex-wrap items-center gap-3">
-            <a href="/app/" class="sheen bg-accent rounded-xs px-5 py-3 text-[14px] font-semibold text-stage" data-i18n="cta.open">Open the editor</a>
-            <a href="#dev" class="sheen rounded-xs border border-hairline-strong px-4 py-2.5 text-[14px] text-ink" data-i18n="cta.dev">For developers</a>
+      <a href="/landing/square.webp" download="Flora-carre.webp">
+        <img src="/landing/square.webp" loading="lazy" width="1600" height="1600" data-i18n-attr="alt:formats.square" alt="Close-up of the poppy on a dithered background">
+        <span><span data-i18n="formats.tile">Square</span> <small>1:1</small><i data-icon="download"></i></span>
+      </a>
+      <a href="/landing/poster.webp" download="Flora-portrait.webp">
+        <img src="/landing/poster.webp" loading="lazy" width="1600" height="2844" data-i18n-attr="alt:formats.phone" alt="Flora in a phone frame">
+        <span><span data-i18n="formats.tall">Portrait</span> <small>9:16</small><i data-icon="download"></i></span>
+      </a>
+    </div>
+  </section>
+  <section id="how" aria-labelledby="try-title" data-hero>
+    <div class="try-copy">
+      <h2 id="try-title" data-i18n="try.title">Try your own.</h2>
+      <p data-i18n="try.lead">Drop a screenshot here to see its colours frame it. Try the tools on the iris or on your own image.</p>
+      <div class="try-actions">
+        <button type="button" class="action" data-pick data-i18n="demo.pick">Choose a file</button>
+        <span class="paste-hint"><span data-i18n="demo.paste">or paste with</span> <kbd data-keys>⌘V</kbd></span>
+      </div>
+      <a class="line" href="#privacy" data-i18n="try.privacy">How your images are stored</a>
+      <input type="file" accept="image/*" hidden>
+    </div>
+    <div class="try-print" role="group" data-i18n-attr="aria-label:demo.label" aria-label="Live demo">
+      <div data-hero-frame class="hero-frame" tabindex="0" role="application" data-i18n-attr="aria-label:demo.frame" aria-label="Preview. T for text, A for arrow, R for rectangle, B for blur. Backspace to undo.">
+        <img src="/landing/iris.webp" loading="lazy" alt="" width="2040" height="1236">
+        <div data-hero-marks aria-hidden="true"></div>
+        <canvas role="img" data-i18n-attr="aria-label:demo.canvas" aria-label="An indigo iris on a cream page of the Flora herbarium"></canvas>
+      </div>
+      <div data-hero-keys data-ready="false">
+        <button type="button" data-key="t" aria-keyshortcuts="T" disabled><i data-icon="text"></i><span data-i18n="demo.text">Text</span><kbd>T</kbd></button>
+        <button type="button" data-key="a" aria-keyshortcuts="A" disabled><i data-icon="arrow"></i><span data-i18n="demo.arrow">Arrow</span><kbd>A</kbd></button>
+        <button type="button" data-key="r" aria-keyshortcuts="R" disabled><i data-icon="box"></i><span data-i18n="demo.box">Box</span><kbd>R</kbd></button>
+        <button type="button" data-key="b" aria-keyshortcuts="B" disabled><i data-icon="blur"></i><span data-i18n="demo.blur">Blur</span><kbd>B</kbd></button>
+        <button type="button" data-undo aria-keyshortcuts="Backspace Delete" disabled data-i18n-attr="aria-label:demo.undo" aria-label="Undo the last annotation"><i data-icon="undo"></i></button>
+        <button type="button" data-replay disabled data-i18n-attr="aria-label:demo.replay" aria-label="Replay the framing"><i data-icon="replay"></i></button>
+      </div>
+      <div class="try-status">
+        <p data-hero-hint aria-live="polite" data-i18n="demo.hint">Choose a tool to annotate the iris.</p>
+        <button type="button" class="line" data-hero-continue hidden data-i18n="demo.continue">Continue in editor</button>
+      </div>
+    </div>
+  </section>
+  <section id="dev" aria-labelledby="dev-title">
+    <div class="words">
+      <h2 id="dev-title" data-i18n="dev.title">From click to script.</h2>
+      <p data-i18n="dev.lead">Automate screenshots with the CLI, let an agent render them via MCP or integrate Screenmat into a Node.js project.</p>
+    </div>
+    <div class="workbench">
+      <div class="program">
+        <div class="interfaces" role="group" data-i18n-attr="aria-label:dev.interfaces" aria-label="Choose an interface">
+          <button type="button" data-api="cli" aria-pressed="true">CLI</button>
+          <button type="button" data-api="mcp" aria-pressed="false">MCP</button>
+          <button type="button" data-api="api" aria-pressed="false">Node.js</button>
+        </div>
+        <p id="usage" data-i18n="dev.cli">Run this command from the image folder with Node.js 24 or later and pnpm.</p>
+        <div class="snippet">
+          <div><span id="syntax">Terminal</span><button type="button" id="copy-code" aria-live="polite" data-i18n="dev.copy">Copy</button></div>
+          <pre><code id="sample-code">pnpm dlx screenmat pavot.webp \
+  --frame browser --ratio 16:9 \
+  --seed 3 --scale 1</code></pre>
+        </div>
+        <div class="manuals">
+          <a class="line" id="reference" href="/docs/cli/"><span data-i18n="dev.guide">CLI guide</span></a>
+          <button class="line" id="setup" type="button" hidden data-i18n="dev.config">MCP setup</button>
+          <a class="line" href="/landing/source.webp" download="pavot.webp"><span data-i18n="dev.source">Source image</span> <i data-icon="download"></i></a>
+        </div>
+      </div>
+      <div class="result">
+        <div class="machine-print">
+          <img loading="lazy" src="/landing/cli-browser.webp" width="1600" height="900" data-i18n-attr="alt:dev.print" alt="Poppy rendered using the browser frame">
+        </div>
+        <div class="output">
+          <div role="group" data-i18n-attr="aria-label:dev.frames" aria-label="Change the example frame">
+            <button type="button" data-frame="browser" aria-pressed="true" data-i18n="dev.browser">Browser</button>
+            <button type="button" data-frame="macbook" aria-pressed="false">Mac</button>
+            <button type="button" data-frame="none" aria-pressed="false" data-i18n="dev.none">No frame</button>
           </div>
-          <span class="font-mono text-[12px] text-dim" data-i18n="hero.local">Runs in your browser · nothing is uploaded</span>
+          <a class="line" href="/landing/cli-browser.webp" download="pavot-screenmat.webp">WebP <i data-icon="download"></i></a>
         </div>
-
-        <div data-hero class="flex min-w-0 flex-col gap-5" data-i18n-attr="aria-label:demo.label" aria-label="Live demo">
-          <div data-hero-frame class="hero-frame" tabindex="0" role="application" data-i18n-attr="aria-label:demo.frame" aria-label="Demo frame — click, then press T, A, R or B">
-            <canvas role="img" data-i18n-attr="aria-label:demo.canvas" aria-label="A screenshot being framed by screenmat"></canvas>
-            <div data-hero-marks></div>
-          </div>
-          <p data-hero-caption class="min-h-4 font-mono text-[12px] text-dim">raw.png</p>
-          <div data-hero-keys data-ready="false" class="flex flex-wrap items-center gap-2.5">
-            <button type="button" class="keycap" data-key="t" disabled><b>T</b><span data-i18n="demo.text">Text</span></button>
-            <button type="button" class="keycap" data-key="a" disabled><b>A</b><span data-i18n="demo.arrow">Arrow</span></button>
-            <button type="button" class="keycap" data-key="r" disabled><b>R</b><span data-i18n="demo.box">Box</span></button>
-            <button type="button" class="keycap" data-key="b" disabled><b>B</b><span data-i18n="demo.blur">Blur</span></button>
-            <span class="w-2"></span>
-            <button type="button" class="keycap" data-paste><b data-keys>⌘V</b><span data-i18n="demo.paste">Paste yours</span></button>
-            <button type="button" class="keycap" data-pick data-i18n="demo.pick">Choose a file</button>
-            <button type="button" class="keycap" data-replay data-i18n-attr="aria-label:demo.replay" aria-label="Replay the intro"><b>↻</b></button>
-            <button type="button" data-hero-continue hidden class="sheen bg-accent rounded-xs px-4 py-2.5 text-[13px] font-semibold text-stage" data-i18n="demo.continue">Continue in editor →</button>
-          </div>
-          <p data-hero-hint class="min-h-5 font-mono text-[12px] text-dim" aria-live="polite" data-i18n="demo.hint">Click the frame and press a key — or paste your own screenshot.</p>
-          <input type="file" accept="image/*" hidden />
-        </div>
-      </section>
-
-      <section id="how" class="mx-auto max-w-[1330px] border-t border-hairline py-20">
-        <span class="t-mono-label" data-i18n="nav.how">How it works</span>
-        <h2 class="t-headline mt-4 text-[28px]" data-i18n="how.title">Three moves, no settings to learn.</h2>
-        <ol class="mt-10 grid gap-8 md:grid-cols-3">
-          <li class="flex flex-col gap-2">
-            <span data-keys class="font-mono text-[12px] text-dim">01 · ⌘V</span>
-            <h3 class="text-[18px] font-semibold" data-i18n="how.paste.title">Paste</h3>
-            <p class="text-[15px] leading-relaxed text-ink-soft" data-i18n="how.paste.body">A screenshot, or several at once. The background is drawn from its own dominant colours, so it looks right before you touch anything.</p>
-          </li>
-          <li class="flex flex-col gap-2">
-            <span class="font-mono text-[12px] text-dim">02 · T A R B</span>
-            <h3 class="text-[18px] font-semibold" data-i18n="how.adjust.title">Adjust</h3>
-            <p class="text-[15px] leading-relaxed text-ink-soft" data-i18n="how.adjust.body">Frame, corners, tilt. Text, arrows, boxes, numbered badges. Blur what should stay private — it is baked into the pixels, not laid on top.</p>
-          </li>
-          <li class="flex flex-col gap-2">
-            <span data-keys class="font-mono text-[12px] text-dim">03 · ⌘E</span>
-            <h3 class="text-[18px] font-semibold" data-i18n="how.export.title">Export</h3>
-            <p class="text-[15px] leading-relaxed text-ink-soft" data-i18n="how.export.body">WebP or PNG at 1×, 2× or 3× — up to 4800 px wide. A whole batch leaves as one zip, every image in the same style.</p>
-          </li>
-        </ol>
-      </section>
-
-      <section id="privacy" class="mx-auto grid max-w-[1330px] gap-8 border-t border-hairline py-20 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
-        <div>
-          <span class="t-mono-label" data-i18n="privacy.label">Privacy</span>
-          <h2 class="t-headline mt-4 text-[28px]" data-i18n="privacy.title">Your screenshot never leaves this tab.</h2>
-        </div>
-        <ul class="grid gap-4 text-[15px] leading-relaxed text-ink-soft sm:grid-cols-2">
-          <li><b class="font-semibold text-ink" data-i18n="privacy.upload.title">No upload.</b> <span data-i18n="privacy.upload.body">Every pixel is drawn by Canvas 2D in your browser.</span></li>
-          <li><b class="font-semibold text-ink" data-i18n="privacy.account.title">No account.</b> <span data-i18n="privacy.account.body">Styles and history live in this browser's storage.</span></li>
-          <li><b class="font-semibold text-ink" data-i18n="privacy.offline.title">Works offline.</b> <span data-i18n="privacy.offline.body">Fonts are bundled; nothing is fetched to render.</span></li>
-          <li><b class="font-semibold text-ink" data-i18n="privacy.counter.title">One counter.</b> <span data-i18n="privacy.counter.body">A cookieless page count from Cloudflare — no identifier, no image data.</span></li>
-        </ul>
-      </section>
-
-      <section id="dev" class="mx-auto grid max-w-[1330px] gap-8 border-t border-hairline py-20 md:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
-        <div class="flex flex-col gap-4">
-          <span class="t-mono-label" data-i18n="nav.dev">Developers</span>
-          <h2 class="t-headline text-[28px]" data-i18n="dev.title">The same engine, from a script.</h2>
-          <p class="text-[15px] leading-relaxed text-ink-soft" data-i18n="dev.body">
-            A CLI for build scripts, a Node API for docs generators, an MCP server for agents. One renderer behind all
-            three — the exact one this page just used. Tune a style by eye here, export it as JSON, call it by name there.
-          </p>
-          <a href="/docs/" class="w-fit text-[14px] text-ink underline underline-offset-3" data-i18n="dev.docs">Read the docs →</a>
-        </div>
-        <div class="grid min-w-0 gap-3">
-          <pre class="overflow-x-auto rounded-xs border border-hairline bg-panel-solid p-4 font-mono text-[12px] leading-relaxed"><span class="text-dim"># CLI</span>
-pnpm cli screenshot.png --frame macbook --ratio 16:9 --scale 3
-
-<span class="text-dim" data-i18n="dev.mcp"># MCP — any client</span>
-claude mcp add screenmat -- node /path/to/screenmat/cli/mcp.ts
-
-<span class="text-dim"># Node</span>
-import { render } from 'screenmat/node'
-await render({ input: 'shot.png', style: 'docs' })</pre>
-        </div>
-      </section>
-
-      <section class="mx-auto flex max-w-[1330px] flex-col items-start gap-6 border-t border-hairline py-20">
-        <h2 class="t-headline text-[clamp(28px,3vw,40px)] text-balance" data-i18n="cta.title">Paste your first screenshot.</h2>
-        <a href="/app/" class="sheen bg-accent rounded-xs px-5 py-3 text-[14px] font-semibold text-stage" data-i18n="cta.open">Open the editor</a>
-      </section>
-    </main>
-
-    <footer class="mx-auto flex max-w-[1330px] flex-wrap gap-6 border-t border-hairline py-8 font-mono text-[12px] text-dim">
-      <span>screenmat · MIT</span>
-      <a href="https://www.npmjs.com/package/screenmat" class="hover:text-ink">v%VERSION%</a>
-      <a href="/docs/" class="hover:text-ink">Docs</a>
-      <a href="/docs/llms.txt" class="hover:text-ink">llms.txt</a>
-      <a href="https://github.com/samuelboulery/screenmat" class="hover:text-ink">GitHub</a>
-    </footer>
-
+      </div>
+    </div>
+  </section>
+  <section id="questions" aria-labelledby="questions-title">
+    <h2 id="questions-title" data-i18n="faq.title">Questions</h2>
+    <div>
+      <details>
+        <summary><span data-i18n="faq.q0">How do I reuse my settings in a script?</span><i data-icon="expand"></i></summary>
+        <p><span data-i18n="faq.machine">Open CLI &amp; MCP in the editor and download your style as JSON.</span> <a href="/docs/styles/"><span data-i18n="faq.guide">Read the styles guide</span></a></p>
+      </details>
+      <details id="privacy">
+        <summary><span data-i18n="faq.q1">Where do my screenshots go?</span><i data-icon="expand"></i></summary>
+        <p data-i18n="faq.a1">Your images stay on your device. Your browser stores your styles and export history locally. No account is needed. The site uses Cloudflare’s cookieless page counter, which receives no image data.</p>
+      </details>
+      <details>
+        <summary><span data-i18n="faq.q2">Can I reuse the same frame?</span><i data-icon="expand"></i></summary>
+        <p data-i18n="faq.a2">Save a style with its palette and apply it to several screenshots. You can also share the style as a JSON file.</p>
+      </details>
+      <details>
+        <summary><span data-i18n="faq.q3">Can I hide personal information?</span><i data-icon="expand"></i></summary>
+        <p data-i18n="faq.a3">Draw a redaction over the information. For sensitive details, use a solid fill and check that it covers the entire area before you export.</p>
+      </details>
+      <details>
+        <summary><span data-i18n="faq.q4">Which files can I export?</span><i data-icon="expand"></i></summary>
+        <p data-i18n="faq.a4">Export WebP or PNG up to 4,800 pixels wide. You can also download multiple screenshots in one ZIP archive.</p>
+      </details>
+    </div>
+  </section>
+  <section class="end" aria-labelledby="start">
+    <div class="signature" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
+    <h2 id="start" data-i18n="end.title">What about yours?</h2>
+    <a class="action" href="/app/"><span data-i18n="end.import">Import a screenshot</span></a>
+  </section>
+</main>
+<footer>
+  <a href="#haut" class="brand"><img src="/brand/plein.svg" width="34" height="34" alt="">Screenmat</a>
+  <div class="resources">
+    <a href="/docs/cli/">CLI</a>
+    <a href="/docs/mcp/">MCP</a>
+    <a href="/docs/api/">Node.js</a>
+    <a href="/docs/llms.txt">llms.txt</a>
+    <a href="https://github.com/samuelboulery/screenmat">GitHub</a>
+    <a href="https://www.npmjs.com/package/screenmat">v%VERSION%</a>
+    <span>MIT</span>
+  </div>
+  <a class="line" href="#haut"><span data-i18n="foot.top">Back to top</span> <i data-icon="top"></i></a>
+</footer>
     <script type="module" src="/src/landing/main.ts"></script>
     <!-- Cloudflare Web Analytics : compteur de pages sans cookie ni identifiant. -->
     <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "1066d94e4b934c0daeaaa7f77fe5d984"}'></script>

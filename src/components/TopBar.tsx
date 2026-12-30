@@ -1,52 +1,41 @@
 import type { ReactNode } from 'react'
-import { DevDocsIcon, LocalIcon, ShortcutsIcon, ThemeIcon } from './icons.tsx'
+import { LocalIcon, ShortcutsIcon, ThemeIcon } from './icons.tsx'
 import { useLang } from '../hooks/useLang.ts'
 import { useTheme } from '../hooks/useTheme.ts'
 import { m } from '../lib/i18n/index.ts'
-import { Badge, ExternalLink, IconButton } from './ui.tsx'
-
-/* Le mot tombe sous 1180 px, pour que la barre ne déborde jamais. L'infobulle
-   et le nom accessible, eux, ne bougent pas. */
-const WORD = 'max-[1180px]:hidden'
+import { Badge, IconButton } from './ui.tsx'
+import Machine from './Machine.tsx'
+import type { Scene } from '../types.ts'
 
 type TopBarProps = {
-  /** Styles, History et Export — absents tant qu'aucune image n'est ouverte. */
-  actions?: ReactNode
-  /** Le panneau des raccourcis — le même que la touche `?`. */
+  actions: ReactNode
+  scene: Scene | null
+  scale: number
   onHelp: () => void
 }
 
-/**
- * Barre haute unique, 58 px : l'identité à gauche ; à droite, la bibliothèque
- * (Styles, History), l'export, la porte machine, la langue et le thème. Il n'y a plus
- * d'écrans entre lesquels naviguer : l'espace de travail est unique.
- */
-export default function TopBar({ actions, onHelp }: TopBarProps) {
+export default function TopBar({ actions, scene, scale, onHelp }: TopBarProps) {
+  const { lang } = useLang()
+  const t = m.editor
+  const destination = scene ? t.landing + ' · ' + t.newTab : t.landing
   return (
-    <header className="relative z-20 flex h-[58px] items-center gap-4 border-b border-ink/5 px-5">
-      <span className="text-[15px] font-bold tracking-tight">screenmat</span>
+    <header className="mast">
+      <a className="wordmark" href={lang === 'fr' ? '/fr/' : '/'}
+        target={scene ? '_blank' : undefined} rel="noopener"
+        title={destination} aria-label={t.brand + ' · ' + destination}>
+        <img src="/brand/plein.svg" alt="" width="27" height="27" />{t.brand}
+      </a>
       <Badge>
         <span className="flex items-center gap-1">
           <LocalIcon className="size-3" /> {m.core.topBar.local}
         </span>
       </Badge>
-
-      <div className="ml-auto flex items-center gap-2">
-        {actions}
-        {/* La porte machine, présente aussi sur l'écran d'import — c'est là
-            qu'on cherche par quoi commencer. Une page servie à côté de l'app,
-            donc hors ligne comme elle. */}
-        <ExternalLink
-          href="/docs/"
-          title={m.core.topBar.docsTitle}
-          aria-label={m.core.topBar.docs}
-        >
-          <DevDocsIcon />
-          <span className={WORD}>{m.core.topBar.docs}</span>
-        </ExternalLink>
-        <IconButton icon={ShortcutsIcon} label={m.core.topBar.shortcuts} shortcut="?" onClick={onHelp} />
+      <div className="controls">
         <LangToggle />
         <ThemeToggle />
+        <IconButton icon={ShortcutsIcon} label={m.core.topBar.shortcuts} shortcut="?" onClick={onHelp} />
+        <Machine scene={scene} scale={scale} />
+        {actions}
       </div>
     </header>
   )
@@ -72,7 +61,7 @@ function LangToggle() {
       aria-label={label}
       lang={lang === 'fr' ? 'en' : 'fr'}
       onClick={toggle}
-      className="flex size-8 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-medium text-ink-soft transition-colors duration-140 hover:bg-ink/[.04] hover:text-ink"
+      className="language flex size-8 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-medium text-ink-soft transition-colors duration-140 hover:bg-ink/[.04] hover:text-ink"
     >
       {lang.toUpperCase()}
     </button>

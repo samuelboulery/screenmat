@@ -161,6 +161,9 @@ export function useShortcuts(shortcuts: Shortcuts, enabled = true): (event: KeyE
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTyping(event.target)) return
       if (!event.metaKey && !event.ctrlKey) return
+      // Une sélection de texte (par exemple une commande CLI) garde sa copie
+      // native. Sans texte sélectionné, le raccourci copie le rendu du canvas.
+      if (event.key.toLowerCase() === 'c' && window.getSelection()?.toString()) return
       // Un `<dialog>` modal rend la page inerte au clic, pas au clavier :
       // ⌘Z derrière le tiroir annulerait sur un document qu'on ne voit pas.
       if (document.querySelector('dialog[open]')) return
@@ -182,7 +185,7 @@ export function useShortcuts(shortcuts: Shortcuts, enabled = true): (event: KeyE
   )
 }
 
-/** Sous 1100 px l'inspecteur se replie et le rail passe à l'horizontale. */
+/** Sur écran étroit, les deux panneaux sont accessibles depuis la barre d’outils. */
 export function useNarrow(breakpoint = 1100): boolean {
   const query = `(max-width: ${breakpoint - 1}px)`
   const [narrow, setNarrow] = useState(() =>

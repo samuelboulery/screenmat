@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import Menu from './Menu.tsx'
+import ShotThumbnail, { hasRedaction } from './ShotThumbnail.tsx'
 import { AddIcon, ExpandedIcon, JsonIcon, PickFileIcon, StylesIcon, UpdateStyleIcon } from './icons.tsx'
 import { Button, MonoLabel, Row, buttonClass } from './ui.tsx'
 import { useWallpaper } from '../hooks/useWallpaper.ts'
@@ -85,6 +86,8 @@ export default function StylesMenu({
   onImport,
   onExport,
 }: StylesMenuProps) {
+  const shot = scene.shots[0]
+  const masked = shot && hasRedaction(shot)
   return (
     <Menu
       label={m.workspace.styles.title}
@@ -114,7 +117,7 @@ export default function StylesMenu({
                     close()
                   }}
                 >
-                  <StyleThumb scene={scene} style={style} />
+                  {masked ? <ShotThumbnail shot={shot} /> : <StyleThumb scene={scene} style={style} />}
                   <span className="t-ui truncate">{style.name}</span>
                 </Row>
               ))}

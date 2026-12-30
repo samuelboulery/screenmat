@@ -1,86 +1,62 @@
-/* Ce que la landing ajoute aux jetons de l'app — rien d'autre. Couleurs, polices
-   et reflet viennent de `index.css` : un seul système, deux entrées. */
+@import './print.css';
+@import './chapters.css';
+@import './developers.css';
+@import './playground.css';
 
-.landing-gutter {
-  padding-inline: clamp(16px, 4vw, 56px);
+:root {
+  --wash:#f6f5f0;
+  --hover:#81220e;
 }
-
-/* Le cadre de la vitrine : une scène 4:3, comme le rendu par défaut. */
-.hero-frame {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  outline: none;
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --ink:#f7f1e7;
+  --soft:#c5bdb3;
+  --paper:#121110;
+  --wash:#1c1a18;
+  --rule:#443e39;
+  --hover:#f1b3a5;
 }
-
-.hero-frame canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+[data-theme=dark] .brand img { filter:brightness(0) invert(1) }
+.access,.resources { display:flex; gap:clamp(12px,1.8vw,32px); align-items:center }
+.access { gap:6px; flex-shrink:0 }
+[data-lang-switch],.theme-toggle { display:grid; place-items:center; min-width:34px; min-height:40px; font-size:13px }
+.access .action { margin-left:12px }
+header,footer { gap:16px }
+footer .resources { flex-wrap:wrap; color:var(--soft); font-size:14px }
+.resources a:hover { color:var(--ink); text-decoration:underline; text-underline-offset:4px }
+#privacy { scroll-margin-block:40px }
+@media(max-width:1190px) {
+  nav { gap:16px; font-size:14px }
+  nav a[href="#formats"] { display:none }
+  .access .action { gap:12px }
 }
-
-.hero-frame:focus-visible {
-  outline: 1.5px solid var(--color-accent);
-  outline-offset: 10px;
+@media(max-width:1000px) {
+  header { flex-wrap:wrap; gap:12px }
+  header nav { order:3; width:100%; justify-content:center; gap:5vw }
+  footer { flex-wrap:wrap }
+  .resources { width:100%; order:3 }
 }
-
-.hero-frame[data-drop] {
-  outline: 1.5px dashed var(--color-accent);
-  outline-offset: 10px;
+@media(max-width:780px) {
+  header { padding-bottom:0 }
+  .intro { padding-top:34px }
+  .access { gap:0 }
+  .access .action { margin-left:6px }
+  .resources { gap:12px 20px }
 }
-
-.mark {
-  position: absolute;
-  z-index: 2;
-  width: 28px;
-  height: 28px;
-  pointer-events: none;
-  opacity: 0;
+@media(max-width:520px) {
+  header { padding-inline:16px; column-gap:5px }
+  header nav { gap:6px; justify-content:space-between; color:var(--soft); font-size:13px }
+  header nav a[href="#how"] { display:none }
+  .access .action { padding:11px 12px; font-size:13px; gap:6px; margin-left:4px }
+  .access .action [aria-hidden] { display:none }
+  [data-lang-switch],.theme-toggle { min-width:30px }
+  .intro h1 { font-size:clamp(43px,12.5vw,58px) }
+  .brand { font-size:26px }
 }
-
-.mark svg {
-  display: block;
-  width: 28px;
-  height: 28px;
-  overflow: visible;
-  fill: none;
-  stroke: var(--color-ink);
-  stroke-width: 2.5;
-  stroke-linecap: square;
-}
-
-/* Une touche de clavier : la même que dans l'éditeur, en plus grand. */
-.keycap {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--color-hairline-strong);
-  border-bottom-width: 3px;
-  border-radius: var(--radius-xs);
-  font: 12px var(--font-mono);
-  color: var(--color-ink-soft);
-  transition: border-color 0.2s, transform 0.08s;
-}
-
-.keycap b {
-  color: var(--color-ink);
-  font-weight: 500;
-}
-
-.keycap:hover {
-  border-color: var(--color-ink);
-}
-
-.keycap:active {
-  transform: translateY(1px);
-}
-
-/* Pendant l'intro, les touches de calque sont désactivées pour de vrai : un
-   bouton `disabled` ne se tabule pas et n'annonce rien qu'il ne ferait. */
-.keycap:disabled {
-  opacity: 0.35;
+@media(max-width:365px) {
+  .access .action { padding:10px 7px; font-size:12px }
+  .brand { font-size:22px; gap:4px }
+  .brand img { width:20px }
 }
 
 .theme-toggle svg {
@@ -92,3 +68,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+.lucide { display:block; flex-shrink:0 }
+[data-theme=light] .lucide-sun, [data-theme=dark] .lucide-moon { display:none }
+.browse button svg { width:27px; height:27px }

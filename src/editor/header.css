@@ -1,0 +1,84 @@
+.mast,.wordmark,.controls {
+  display:flex;
+  align-items:center;
+}
+.mast {
+  min-height:64px;
+  gap:15px;
+  padding:12px 21px;
+  background:var(--color-panel);
+  border-bottom:1px solid var(--color-hairline);
+  position:relative;
+  z-index:20;
+}
+.wordmark {
+  font:500 28px/1 var(--font-display);
+  gap:7px;
+  padding-top:5px;
+  letter-spacing:-.06em;
+}
+.wordmark img { width:27px; height:27px; margin-top:-6px; transition:transform .46s var(--curve) }
+.wordmark:hover img { transform:scale(1.05) }
+[data-theme=dark] .wordmark img { filter:brightness(0) invert(1) }
+.controls { margin-left:auto; gap:6px }
+.controls .language { font:400 12px var(--font-sans) }
+.controls > .items-stretch { margin-left:6px }
+.controls .panel { box-shadow:0 16px 42px -10px #08050130 }
+.controls .bg-accent { min-height:37px }
+.controls .lucide { width:16px; height:16px }
+.controls .dev-trigger { padding-inline:11px }
+.controls .developer-menu {
+  width:380px;
+  max-width:calc(100vw - 20px);
+  padding:22px;
+  font-size:13px;
+  letter-spacing:-.01em;
+}
+.developer-menu > a, .recipe-actions, .methods, .recipe-actions button { display:flex; align-items:center }
+.developer-menu > a,.recipe-actions { justify-content:space-between; gap:4px }
+.developer-menu > a { min-height:36px; border-bottom:1px solid var(--color-hairline) }
+.developer-menu > a:last-child { border:0 }
+.developer-menu > a:hover { text-decoration:underline; text-underline-offset:4px }
+.developer-menu > a svg { color:var(--color-dim) }
+.developer-menu h2 { font:500 24px/1.12 var(--font-display); letter-spacing:-.05em; margin-bottom:8px }
+.recipe { padding-bottom:18px; border-bottom:1px solid var(--color-hairline); margin-bottom:20px }
+.developer-menu p { line-height:1.45; color:var(--color-ink-soft); overflow-wrap:anywhere; margin-bottom:12px }
+.methods { gap:22px; border-bottom:1px solid var(--color-hairline); margin-bottom:12px }
+.methods button { padding:8px 0; color:var(--color-ink-soft) }
+.methods [aria-pressed=true] { border-bottom:1px solid; color:var(--color-ink) }
+.recipe pre { padding:14px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; line-height:1.55; background:var(--color-ink); color:var(--color-panel); border-radius:5px }
+.recipe-actions { margin-top:12px; flex-wrap:wrap }
+.recipe-actions button { gap:7px; padding-block:8px }
+.recipe-actions button:hover { text-decoration:underline; text-underline-offset:4px }
+
+@media(max-width:1070px) {
+  .mast { gap:9px; padding-inline:12px }
+  .controls { gap:2px }
+  .controls .dev-trigger span { display:none }
+  .controls .relative > button .truncate { max-width:76px }
+  .controls .developer-menu { position:fixed; right:12px; top:62px }
+}
+@media(max-width:799px) {
+  .mast { flex-wrap:wrap; padding:9px 12px; min-height:57px }
+  .wordmark { font-size:24px }
+  .controls > .items-stretch { margin-left:0 }
+  .controls .t-ui { padding-inline:8px }
+  .controls > .relative > button span { display:none }
+  .controls .panel { position:fixed; inset:66px 8px auto auto; max-width:calc(100vw - 16px); max-height:calc(100dvh - 74px) }
+  .controls .developer-menu { padding:16px }
+}
+@media(max-width:680px) {
+  .mast { padding:9px 8px; gap:6px }
+  .mast > span { margin-left:auto }
+  .controls { width:100%; justify-content:space-between; gap:1px }
+  .controls .bg-accent { min-height:33px }
+  .controls .language { width:26px }
+  .controls .panel { top:101px; max-height:calc(100dvh - 110px) }
+  .controls .t-ui { padding-inline:6px }
+}
+@media(max-width:375px) {
+  .mast { padding-inline:4px }
+  .mast .controls .t-ui { gap:4px; padding-inline:4px }
+  .controls > button,.controls > span > button { width:26px }
+  .controls > .relative > button .lucide-chevron-down { display:none }
+}

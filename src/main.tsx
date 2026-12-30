@@ -3,6 +3,11 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { initLang } from './hooks/useLang.ts'
 import './index.css'
+import './editor/theme.css'
+import './editor/header.css'
+import './editor/welcome.css'
+import './editor/workspace.css'
+import './editor/panels.css'
 
 initLang()
 

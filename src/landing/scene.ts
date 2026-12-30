@@ -7,9 +7,7 @@ export type HeroKey = 't' | 'a' | 'r' | 'b'
 
 export const HERO_KEYS: readonly HeroKey[] = ['t', 'a', 'r', 'b']
 
-/* Trois places par touche, en fractions de la capture (largeur, hauteur) : la
-   démo et une capture collée partagent les mêmes, qui tombent sur un tableau de
-   bord ordinaire sans rien masquer d'important. */
+/** Positions en fractions de la largeur et de la hauteur d’une capture. */
 const SPOTS: Record<HeroKey, readonly { x: number; y: number; w: number; h: number }[]> = {
   r: [
     { x: 0.215, y: 0.155, w: 0.24, h: 0.18 },
@@ -33,17 +31,46 @@ const SPOTS: Record<HeroKey, readonly { x: number; y: number; w: number; h: numb
   ],
 }
 
-/**
- * Le calque d'une touche, à sa `n`-ième place. Les calques se placent en
- * fractions de la LARGEUR de leur fenêtre, `y` compris : d'où `aspect`
- * (hauteur / largeur de la capture) pour convertir une fraction de hauteur.
- */
-export function heroLayer(key: HeroKey, n: number, aspect: number, demo: boolean): Annotation {
-  const spot = SPOTS[key][n % 3]!
-  const rect = { x: spot.x, y: spot.y * aspect, w: spot.w, h: spot.h * aspect }
+// La première légende et la première flèche désignent le cœur de l’iris.
+// Les suivantes se placent dans les espaces libres de la même fiche.
+const IRIS: typeof SPOTS = {
+  t: [
+    { x: .49, y: .29, w: 0, h: 0 },
+    { x: .29, y: .11, w: 0, h: 0 },
+    { x: .46, y: .8, w: 0, h: 0 },
+  ],
+  a: [
+    { x: .645, y: .39, w: .094, h: .112 },
+    { x: .3, y: .21, w: -.135, h: .13 },
+    { x: .57, y: .785, w: .057, h: -.133 },
+  ],
+  r: [
+    { x: .02, y: .648, w: .145, h: .084 },
+    { x: .69, y: .44, w: .13, h: .16 },
+    { x: .015, y: .315, w: .216, h: .269 },
+  ],
+  b: [
+    { x: .023, y: .55, w: .17, h: .059 },
+    { x: .764, y: .039, w: .22, h: .068 },
+    { x: .019, y: .028, w: .088, h: .094 },
+  ],
+}
+
+export function heroLayer(key: HeroKey, layers: Annotation[], aspect: number, demo: boolean): Annotation {
   const kind = { t: 'text', a: 'arrow', r: 'box', b: 'redaction' } as const
+  const spots = (demo ? IRIS : SPOTS)[key]
+  const n = layers.filter(layer => layer.kind === kind[key]).length % spots.length
+  const spot = spots[n]
+  const rect = { x: spot.x, y: spot.y * aspect, w: spot.w, h: spot.h * aspect }
   const layer = createAnnotation(kind[key], rect)
-  return key === 't' ? { ...layer, text: m.landing.texts[demo ? 'demo' : 'user'][n % 3]! } : layer
+  const name = m.landing.keys[key]
+  const text = key === 't' ? m.landing.texts[demo ? 'demo' : 'user'][n] : ''
+  if (!demo) return { ...layer, name, text }
+  const ink = '#251E1A'
+  const paper = '#FFFAE5'
+  const color = key === 'a' && n !== 1 ? paper : ink
+  const background = { ...layer.background, color: paper, opacity: 1, radius: .15 }
+  return { ...layer, name, color, background, text, weight: 500 }
 }
 
 /** La scène de la vitrine : les réglages par défaut de l'éditeur, rien d'autre. */

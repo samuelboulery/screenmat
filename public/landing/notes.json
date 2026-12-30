@@ -1,0 +1,20 @@
+{
+  "shots": [{
+    "input": "field.webp",
+    "name": "Flora",
+    "layers": [
+      { "kind": "redaction", "name": "Lieu", "redaction": "blur", "rect": {"x":0.83,"y":0.386,"w":0.13,"h":0.034} },
+      { "kind": "redaction", "name": "Adresse", "redaction": "solid", "rect": {"x":0.82,"y":0.443,"w":0.14,"h":0.025} },
+      { "kind": "arrow", "name": "Repère", "strokeWidth":0.0033, "arrowHead":0.016, "color":"#FFF9DB", "rect":{"x":0.217,"y":0.204,"w":0.07,"h":0.062} },
+      { "kind": "text", "name": "Légende", "text":"Les étamines", "size":0.024, "weight":500,
+        "color":"#28190E", "background":{"on":true,"color":"#FFF9DB","opacity":1,"padding":0.46,"radius":0.15},
+        "rect":{"x":0.068,"y":0.145}
+      }
+    ]
+  }],
+  "settings": {
+    "ratio": "auto", "frame": "none", "background":"solid", "padding":0.065,
+    "shadow":0.97, "radius":0.009, "grain":0.19,
+    "palette": { "base":"#C7D9D9", "accents":["#A9BEBF","#AA2413","#F4DCAA"] }
+  }
+}

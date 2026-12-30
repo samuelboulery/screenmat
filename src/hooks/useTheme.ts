@@ -3,7 +3,7 @@ import { resolveTheme, THEME_KEY, type Theme } from '../lib/theme.ts'
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 /** Couleur de la barre du navigateur mobile : la scène du thème. */
-const THEME_COLOR: Record<Theme, string> = { light: '#f3f2ee', dark: '#121110' }
+const THEME_COLOR: Record<Theme, string> = { light: '#fffefa', dark: '#121110' }
 
 function readStored(): string | null {
   try {

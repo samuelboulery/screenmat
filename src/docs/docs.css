@@ -1,30 +1,102 @@
-/* La page `/docs`. Les couleurs, les polices et les rayons viennent de
-   `index.css` — aucun token n'est redéclaré ici, sinon la documentation
-   divergerait de l'app au premier ajustement de la DA.
-
-   La mise en page, elle, lui est propre : un texte long ne se lit pas comme un
-   panneau d'outils. Corps à 14 px, mesure bornée à 74 caractères, filets à
-   1 px, et pas une ombre portée. */
+/* Empreinte — mêmes bases que l’éditeur, avec une mesure de lecture plus large
+   et une couleur dédiée aux liens dans le texte courant. */
 @import '../index.css';
 
-body {
-  font-size: 14px;
-  background-image: radial-gradient(var(--stage-dot) 1px, transparent 1px);
-  background-size: 16px 16px;
-  background-attachment: fixed;
+@font-face {
+  font-family: Newsreader;
+  src: url('/fonts/newsreader.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
 }
 
+:root {
+  --color-stage: #fffefa;
+  --color-ink: #251e1a;
+  --color-ink-soft: #473f3a;
+  --color-dim: #716760;
+  --color-hairline: #e4e0d9;
+  --color-hairline-strong: #c9c4bd;
+  --color-sunken: #f5f3ee;
+  --color-accent: #852410;
+  --font-sans: 'Helvetica Neue', Arial, sans-serif;
+  --title: Newsreader, Georgia, serif;
+  --pad: clamp(28px, 4vw, 112px);
+}
+
+:root[data-theme='dark'] {
+  --color-stage: #121110;
+  --color-ink: #fffaf0;
+  --color-ink-soft: #d7d1ca;
+  --color-dim: #b6aca5;
+  --color-hairline: #3a3531;
+  --color-hairline-strong: #645e58;
+  --color-sunken: #2b2723;
+  --color-accent: #ffa685;
+}
+
+html, body { height: auto }
+body { font: 16px/1.5 var(--font-sans); letter-spacing: -.013em }
+.skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-150%);
+  background: var(--color-stage);
+  padding: 10px 16px;
+}
+.skip:focus { transform: none }
+
+/* — En-tête — */
+.manual-bar, .word, .manual-bar nav, .go, .rail-foot {
+  display: flex;
+  align-items: center;
+}
+.manual-bar {
+  gap: 22px;
+  border-bottom: 1px solid var(--color-hairline);
+  padding: 22px var(--pad);
+  font-size: 15px;
+}
+.word {
+  font: 500 32px/.99 var(--title);
+  letter-spacing: -.06em;
+  gap: 9px;
+  padding-top: 6px;
+}
+.word img { margin-top: -7px }
+:root[data-theme='dark'] .word img { filter: brightness(0) invert(1) }
+.developer {
+  border-left: 1px solid var(--color-hairline-strong);
+  color: var(--color-dim);
+  padding: 1px 0 1px 22px;
+}
+.manual-bar nav { gap: 32px; margin-left: auto }
+.manual-bar nav a { padding-block: 8px }
+.manual-bar nav a:is(:hover, [aria-current]), .developer:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.go {
+  gap: 24px;
+  padding: 11px 16px;
+  margin-left: 18px;
+  background: var(--color-ink);
+  color: var(--color-stage);
+  border-radius: 3px;
+}
+.go:hover { background: var(--color-accent); transition: background .32s }
+.word img { transition: transform .42s cubic-bezier(.44,.07,.07,1) }
+.word:hover img { transform: scale(1.05) }
+
+/* — Sommaire de la documentation et repères de lecture — */
 .docs {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
-  gap: 48px;
-  max-width: 1180px;
+  max-width: 1370px;
   margin: 0 auto;
-  padding: 0 32px;
+  grid-template-columns: 235px minmax(0, 1fr);
+  gap: clamp(60px, 8vw, 130px);
+  padding: 0 var(--pad);
 }
-
-/* — Rail ——————————————————————————————————————————————————————————— */
-
 .rail {
   position: sticky;
   top: 0;
@@ -32,454 +104,220 @@ body {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  max-height: 100vh;
-  padding: 28px 0 24px;
+  max-height: 100dvh;
+  padding: 52px 4px 32px;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
-
-.brand {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  text-decoration: none;
-  transition: color 140ms var(--ease-out-ui);
-}
-
-.brand:hover {
-  color: var(--color-accent-ink);
-}
-
-.brand span {
-  color: var(--color-dim);
-  font-weight: 400;
-}
-
-.rail-kicker {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-  color: var(--color-dim);
-}
-
-#toc ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-#toc a {
-  display: block;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-soft);
-  text-decoration: none;
-  transition: color 140ms var(--ease-out-ui);
-}
-
-#toc a:hover {
-  color: var(--color-ink);
-}
-
-.toc-page {
-  font-size: 13px;
-}
-
+.rail-kicker { font: 470 26px/1.1 var(--title); letter-spacing: -.042em }
+#toc a { display: block; transition: color 140ms var(--ease-out-ui) }
+.toc-page { padding: 8px 0; font-size: 15px; font-weight: 500 }
 .toc-item {
-  font-size: 12px;
-  padding-left: 22px !important;
+  border-left: 1px solid var(--color-hairline);
+  font-size: 13px;
+  padding: 5px 0 5px 21px;
+  line-height: 1.35;
+  color: var(--color-dim);
 }
-
-/* Les sous-titres n'apparaissent que sous la page où l'on se trouve : huit
-   sommaires dépliés d'un coup ne sont plus un sommaire. */
-.toc-sub {
-  display: none;
-  margin-bottom: 6px;
+.toc-item.is-active {
+  border-left: 2px solid currentColor;
+  padding-left: 20px;
 }
-
-li.is-open .toc-sub {
-  display: block;
+#toc a:is(:hover, .is-active), #toc .is-open > a, .rail-kicker:hover {
+  color: var(--color-accent);
 }
-
-#toc a.is-active {
-  color: var(--color-accent-ink);
-  background: var(--color-sunken);
-}
-
 .rail-foot {
-  display: flex;
-  align-items: center;
   gap: 8px;
-  margin-top: auto;
+  margin-top: 14px;
   padding-top: 16px;
   border-top: 1px solid var(--color-hairline);
 }
-
-.rail-foot a,
-.rail-foot button {
-  font-family: var(--font-mono);
-  font-size: 11px;
+.rail-foot :is(a, button), .code-head :is(span, button), .page-copy {
+  font: 400 13px var(--font-sans);
+  letter-spacing: 0;
+  min-height: 32px;
+  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+}
+.rail-foot :is(a, button), .page-copy {
   padding: 5px 9px;
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-ink-soft);
-  text-decoration: none;
-  transition: color 140ms var(--ease-out-ui), border-color 140ms var(--ease-out-ui);
-}
-
-.rail-foot a:hover,
-.rail-foot button:hover {
-  color: var(--color-ink);
-  border-color: color-mix(in srgb, var(--color-ink) 22%, transparent);
-}
-
-/* — Prose —————————————————————————————————————————————————————————— */
-
-#doc {
-  padding: 56px 0 160px;
-  min-width: 0;
-}
-
-.page {
-  max-width: 74ch;
-}
-
-.page + .page {
-  margin-top: 96px;
-  padding-top: 56px;
-  border-top: 1px solid var(--color-hairline);
-}
-
-#doc h1,
-#doc h2,
-#doc h3,
-#doc h4 {
-  scroll-margin-top: 24px;
-  letter-spacing: -0.01em;
-}
-
-#doc h1 {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  font-size: 26px;
-  font-weight: 600;
-  margin-bottom: 20px;
-}
-
-#doc h2 {
-  font-size: 19px;
-  font-weight: 600;
-  margin: 44px 0 14px;
-}
-
-#doc h3 {
-  font-size: 15px;
-  font-weight: 600;
-  margin: 30px 0 10px;
-}
-
-#doc h4 {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--color-dim);
-  margin: 24px 0 8px;
-}
-
-#doc p,
-#doc li {
-  line-height: 1.68;
-  color: var(--color-ink-soft);
-}
-
-#doc p {
-  margin: 0 0 14px;
-}
-
-#doc strong {
-  color: var(--color-ink);
-  font-weight: 600;
-}
-
-/* Tailwind retire les puces dans son preflight : une liste de prose les reprend. */
-#doc ul,
-#doc ol {
-  margin: 0 0 16px;
-  padding-left: 22px;
-}
-
-#doc ul {
-  list-style: disc;
-}
-
-#doc ol {
-  list-style: decimal;
-}
-
-#doc li::marker {
-  color: var(--color-dim);
-}
-
-#doc li {
-  margin-bottom: 5px;
-}
-
-#doc li ul,
-#doc li ol {
-  margin: 5px 0 0;
-}
-
-#doc hr {
-  margin: 36px 0;
-  border: 0;
-  border-top: 1px solid var(--color-hairline);
-}
-
-#doc a {
-  color: var(--color-accent-ink);
-  text-decoration: none;
-  border-bottom: 1px solid var(--color-hairline-strong);
-}
-
-#doc a:hover {
-  border-bottom-color: var(--color-accent);
-}
-
-/* L'ancre d'un titre : discrète, et jamais un lien souligné de plus. */
-.anchor {
-  margin-left: 8px;
-  font-family: var(--font-mono);
-  font-size: 0.7em;
-  color: var(--color-dim);
-  opacity: 0;
-  border-bottom: 0 !important;
-  transition: opacity 140ms var(--ease-out-ui);
-}
-
-h1:hover .anchor,
-h2:hover .anchor,
-h3:hover .anchor,
-h4:hover .anchor,
-.anchor:focus-visible {
-  opacity: 1;
-}
-
-#doc code {
-  font-family: var(--font-mono);
-  font-size: 0.86em;
-  padding: 1px 3px;
-  border-radius: var(--radius-xs);
-  background: var(--color-sunken);
-  color: var(--color-ink);
-}
-
-.page-copy {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  padding: 5px 9px;
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-sm);
-  background: none;
+  border: 1px solid var(--color-hairline);
+  border-radius: 4px;
   color: var(--color-dim);
   white-space: nowrap;
-  transition: color 140ms var(--ease-out-ui), border-color 140ms var(--ease-out-ui);
+  transition: color 140ms, border-color 140ms;
 }
-
-.page-copy:hover {
+.rail-foot :is(a, button):hover, .page-copy:hover {
   color: var(--color-ink);
-  border-color: color-mix(in srgb, var(--color-ink) 22%, transparent);
+  border-color: var(--color-hairline-strong);
+}
+.sections summary { padding: 5px 0; font-size: 13px; color: var(--color-dim) }
+.sections summary:hover { color: var(--color-accent) }
+
+/* — Article — */
+#doc { padding: 52px 0 160px; min-width: 0; overflow-wrap: anywhere }
+.page { max-width: 790px }
+#doc :is(h1, h2, h3, h4) { scroll-margin-top: 24px }
+#doc h1, #doc h2 {
+  font: 440 clamp(54px, 5.1vw, 84px)/1.02 var(--title);
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+#doc h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
+}
+#doc .page#index h1 { display: block }
+#doc .page#index h1::first-letter { text-transform: uppercase }
+#doc .page#index > ul { margin-top: 24px; padding: 0; list-style: none }
+#doc .page#index li { margin: 0; padding-block: 14px; border-top: 1px solid var(--color-hairline) }
+#doc h2 { margin: 56px 0 18px; font-size: clamp(34px, 3vw, 48px); letter-spacing: -.044em }
+#doc h3 { margin: 30px 0 10px; font-size: 20px; font-weight: 600; letter-spacing: -.03em }
+#doc h4 { margin: 24px 0 8px; font: 500 15px var(--font-mono) }
+#doc p, #doc li { line-height: 1.64; color: var(--color-ink-soft) }
+#doc p { margin: 0 0 14px }
+#doc strong { color: var(--color-ink); font-weight: 600 }
+#doc ul, #doc ol { margin: 0 0 16px; padding-left: 22px }
+#doc ul { list-style: disc }
+#doc ol { list-style: decimal }
+#doc li::marker { color: var(--color-dim) }
+#doc li { margin-bottom: 5px }
+#doc li ul, #doc li ol { margin: 5px 0 0 }
+#doc hr { margin: 36px 0; border-top: 1px solid var(--color-hairline) }
+#doc a { color: var(--color-accent) }
+#doc a:not(.anchor) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--color-hairline-strong);
+}
+#doc a:not(.anchor):hover { text-decoration-color: currentColor }
+.anchor {
+  margin-left: 5px;
+  font: 16px var(--font-mono);
+  opacity: 0;
+  transition: opacity 140ms;
+}
+:is(h1, h2, h3, h4):hover .anchor, .anchor:focus-visible { opacity: 1 }
+.page-copy { margin-left: auto; padding: 8px 14px }
+#doc code {
+  font: .84em var(--font-mono);
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  letter-spacing: 0;
 }
 
-/* — Tableaux ——————————————————————————————————————————————————————— */
-
+/* — Tableaux et exemples, défilables indépendamment — */
 .table-scroll {
   overflow-x: auto;
   margin: 0 0 20px;
   border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-md);
+  border-radius: 6px;
 }
-
-#doc table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-#doc th,
-#doc td {
+#doc table { width: 100%; font-size: 14px; line-height: 1.55 }
+#doc th, #doc td {
   text-align: left;
-  padding: 8px 14px;
+  padding: 11px 15px;
   border-bottom: 1px solid var(--color-hairline);
   vertical-align: top;
   color: var(--color-ink-soft);
+  overflow-wrap: normal;
 }
-
 #doc th {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--color-dim);
   background: var(--color-sunken);
   white-space: nowrap;
 }
-
-#doc tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-#doc td code {
-  white-space: nowrap;
-}
-
-/* — Blocs de code —————————————————————————————————————————————————— */
-
+#doc tbody tr:last-child td { border-bottom: 0 }
+#doc td code { white-space: nowrap }
 .code {
-  margin: 0 0 20px;
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--color-panel-solid);
+  background: #221f1c;
+  border: 1px solid #ffffff0f;
+  border-radius: 6px;
+  margin: 23px 0 32px;
+  color: #e7dfd9;
+  color-scheme: dark;
 }
-
+.code :focus-visible { outline-color: #fffaf6; outline-offset: -2px }
 .code-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px 6px 14px;
-  border-bottom: 1px solid var(--color-hairline);
-  background: var(--color-sunken);
+  border-bottom: 1px solid #ffffff21;
+  padding: 6px 12px 6px 20px;
 }
-
-.code-lang,
-.code-copy {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--color-dim);
-}
-
-.code-copy {
-  padding: 3px 7px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: none;
-  transition: color 140ms var(--ease-out-ui), background 140ms var(--ease-out-ui);
-}
-
-.code-copy:hover {
-  color: var(--color-ink);
-  background: var(--color-raised);
-}
-
-.code pre {
-  margin: 0;
-  padding: 14px;
-  overflow-x: auto;
-}
-
-/* Même spécificité que `#doc code`, sinon la pastille du code inline repeint
-   chaque ligne d'un bloc — un sélecteur d'id ne se bat pas à la classe. */
+.code-copy { padding: 3px 7px; border-radius: 3px }
+.code-copy:hover { color: white; background: #fff1 }
+.code pre { padding: 19px 21px; overflow-x: auto }
 #doc .code code {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  line-height: 1.65;
+  letter-spacing: 0;
+  color: #fffaf6;
+  font-size: 13px;
+  line-height: 1.7;
   padding: 0;
   background: none;
   white-space: pre;
-  color: var(--color-ink);
 }
+.code :is(.tok-key, .tok-flag, .tok-kw) { color: #b6d6e2 }
+.code :is(.tok-num, .tok-str, .tok-lit) { color: #ffb698 }
+.code .tok-com { color: #c1b9b1; font-style: italic }
 
-.tok-key {
-  color: var(--color-accent);
-}
-.tok-str {
-  color: var(--color-ink-soft);
-}
-.tok-num,
-.tok-lit,
-.tok-kw {
-  color: var(--color-ink);
-  font-weight: 600;
-}
-.tok-flag {
-  color: var(--color-accent);
-}
-.tok-com {
-  color: var(--color-dim);
-  font-style: italic;
-}
-
-/* — Encarts ———————————————————————————————————————————————————————— */
-
+/* — Encarts — */
 .callout {
-  display: block;
   margin: 0 0 20px;
-  padding: 12px 16px;
-  border: 1px solid var(--color-hairline-strong);
-  border-left: 2px solid var(--color-accent);
-  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  border-left: 2px solid var(--color-ink);
+  border-radius: 0 6px 6px 0;
   background: var(--color-sunken);
 }
+.callout-warning { border-left-color: var(--color-danger) }
+.callout-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px }
+.callout-warning .callout-label, #doc .load-error { color: var(--color-danger) }
+#doc .callout p:last-child { margin-bottom: 0 }
 
-/* Le rouge est réservé au destructif et au floutage : un avertissement en
-   fait partie, une note et une astuce non. */
-.callout-warning {
-  border-left-color: var(--color-danger);
+/* — Écrans étroits — */
+@media (hover: none) {
+  .anchor { opacity: 1 }
 }
-
-.callout-label {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-  color: var(--color-dim);
-  margin-bottom: 4px;
-}
-
-.callout-warning .callout-label {
-  color: var(--color-danger);
-}
-
-.callout p {
-  margin: 0;
-}
-
-.load-error {
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--color-danger) 40%, transparent);
-  border-radius: var(--radius-md);
-  color: var(--color-danger);
-}
-
-/* — Étroit ————————————————————————————————————————————————————————— */
-
-/* Le rail passe au-dessus du texte sous 900 px. Comme l'app, la documentation
-   n'a pas de version mobile : elle se lit à côté d'un terminal. */
 @media (max-width: 900px) {
-  .docs {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    padding: 0 20px;
-  }
-
+  :root { --pad: 5vw }
+  .manual-bar { gap: 8px 14px; padding-block: 16px }
+  .go { margin-left: auto; font-size: 14px; gap: 14px }
+  .developer, .manual-bar nav { display: none }
+  .docs { grid-template-columns: minmax(0, 1fr); gap: 0 }
   .rail {
     position: static;
     max-height: none;
-    padding-bottom: 8px;
+    padding: 16px 0;
+    gap: 8px;
+    overflow: visible;
     border-bottom: 1px solid var(--color-hairline);
   }
-
-  #doc {
-    padding-top: 32px;
-  }
+  .rail-kicker { font-size: 21px }
+  #toc > ul { display: flex; flex-wrap: wrap; gap: 0 18px }
+  .toc-page { font-size: 13px; padding: 6px 0 }
+  .toc-sub { margin-block: 8px }
+  #toc > ul:has(.toc-sub) { display: block }
+  .rail-foot { margin: 0; padding: 0; border: 0 }
+  #doc { padding-top: 32px }
+  #doc h1 { margin-bottom: 16px; font-size: clamp(40px, 7vw, 52px) }
+  #doc h2 { font-size: 32px }
 }
+@media (max-width: 520px) {
+  .word { font-size: 26px }
+  .word img { width: 24px }
+  .go { font-size: 13px; padding: 10px 12px }
+  #doc h1 { display: block }
+  .page-copy { display: flex; margin: 12px 0 0; padding: 5px 8px }
+  #doc table { min-width: 540px }
+  #doc .code code { font-size: 12px }
+  .code pre { padding: 16px }
+}
+.anchor svg { display:inline-block; vertical-align:middle }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { nextId } from '../lib/annotate.ts'
 import { copyScene, exportScene, humanSize, sceneFilename } from '../lib/export.ts'
 import { m } from '../lib/i18n/index.ts'
-import { makeThumbnail } from '../lib/image.ts'
+import { loadImage, makeThumbnail } from '../lib/image.ts'
 import type { HistoryEntry, Scene } from '../types.ts'
 
 /** Durée de l'état « Copied » sur le bouton, avant retour à l'état initial. */
@@ -32,6 +32,8 @@ export function useExport(
   const [copied, setCopied] = useState(false)
   // Deux copies rapprochées armaient deux minuteurs concurrents, et le dernier
   // survivait au démontage.
+  const statusTimer = useRef(0)
+  useEffect(() => () => window.clearTimeout(statusTimer.current), [])
   const copiedTimer = useRef(0)
   useEffect(() => () => window.clearTimeout(copiedTimer.current), [])
 
@@ -43,6 +45,8 @@ export function useExport(
         // Le nom affiché doit être celui du fichier réellement écrit.
         const name = sceneFilename(scene, scale)
         setStatus(`${name} — ${humanSize(blob.size)}`)
+        window.clearTimeout(statusTimer.current)
+        statusTimer.current = window.setTimeout(() => setStatus(null), 3500)
         await archive(scene, scale, blob, styleId, remember)
       } catch (cause: unknown) {
         setStatus(null)
@@ -75,6 +79,16 @@ export function useExport(
   return { status, error, copied, exportScene: run, copyScene: copy, fail: setError }
 }
 
+/** Construire la miniature à partir de l’export pour conserver tous les masques. */
+async function thumbnail(blob: Blob): Promise<string> {
+  const print = await loadImage(blob)
+  try {
+    return makeThumbnail(print)
+  } finally {
+    URL.revokeObjectURL(print.src)
+  }
+}
+
 export async function archive(
   scene: Scene,
   scale: number,
@@ -98,7 +112,7 @@ export async function archive(
     bytes: blob.size,
     settings: scene.settings,
     styleId: styleId ?? undefined,
-    thumbnail: makeThumbnail(shot.image),
+    thumbnail: await thumbnail(blob),
     blob,
     source,
   })

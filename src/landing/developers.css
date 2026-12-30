@@ -1,0 +1,61 @@
+@font-face {
+  font-family:'JetBrains Mono';
+  src:url(/fonts/jetbrains-mono-latin.woff2) format('woff2');
+  font-display:swap;
+}
+#dev {
+  --bright:#fcf8f0;
+  --quiet:#c1b9b1;
+  --wire:#504942;
+  background:#221f1c;
+  color:var(--bright);
+  padding:clamp(74px,8vw,182px) var(--gutter);
+}
+#dev p { color:var(--quiet) }
+#dev .words { align-items:center; grid-template-columns:1.04fr 1fr; gap:5.2vw }
+#dev .words p { margin:0; max-width:32em }
+#dev .workbench { display:grid; grid-template-columns:minmax(0,1.04fr) minmax(0,1fr); align-items:center; gap:5.2vw; margin-top:clamp(40px,5vw,110px) }
+#dev button { padding:8px 0; min-height:40px }
+#dev button:hover,#dev .line:hover { color:white }
+.interfaces,.manuals,.output,.output > div,.snippet > div { display:flex; align-items:center; gap:clamp(14px,1.7vw,34px) }
+.interfaces { border-bottom:1px solid var(--wire); gap:32px; font-size:clamp(18px,1.55vw,28px) }
+.interfaces button { color:var(--quiet); margin-bottom:-1px; border-bottom:1px solid transparent; padding-bottom:14px !important }
+.interfaces button[aria-pressed=true] { border-color:currentColor; color:var(--bright) }
+#dev #usage { margin:22px 0; font-size:clamp(15px,1.12vw,20px); min-height:3em; max-width:36em }
+.snippet { color:var(--bright); background:#191714; border:1px solid #47403c; border-radius:5px }
+.snippet > div { padding:1px 18px; border-bottom:1px solid #3c3733; justify-content:space-between; color:var(--quiet); font-size:14px }
+.snippet pre { margin:0; padding:22px 18px; overflow-x:auto; min-height:10em; font:400 clamp(13px,1.05vw,19px)/1.62 'JetBrains Mono',monospace }
+.snippet code { font:inherit; letter-spacing:-.025em }
+.snippet .flag { color:#b6d6e2 }
+.snippet .string { color:#ffb698 }
+.manuals,.output { justify-content:space-between; line-height:1.4; font-size:clamp(14px,1.05vw,18px); margin-top:17px }
+.manuals { flex-wrap:wrap; row-gap:6px }
+.output button { color:var(--quiet) }
+.output button[aria-pressed=true] { color:var(--bright); text-decoration:underline; text-underline-offset:6px }
+#dev .line [aria-hidden] { transition:transform .32s var(--ease) }
+#dev [download]:hover [aria-hidden] { transform:translateY(3px) }
+#dev .machine-print { position:relative }
+#dev .machine-print img { width:100% }
+#dev .machine-print:before,#dev .machine-print:after { content:''; width:11px; height:11px; background:linear-gradient(currentColor 0 0) center/100% 1px no-repeat, linear-gradient(currentColor 0 0) center/1px 100% no-repeat; color:#bdb1a4; position:absolute }
+#dev .machine-print:before { top:-20px; left:-16px }
+#dev .machine-print:after { bottom:-20px; right:-16px }
+#questions p a { text-decoration:underline; text-underline-offset:3px }
+@media(max-width:850px) {
+  #dev .words,#dev .workbench { grid-template-columns:minmax(0,1fr); gap:20px }
+  #dev .workbench { gap:46px; margin-top:24px }
+  #dev .result { max-width:600px; width:100%; justify-self:center }
+  #dev .machine-print:before,#dev .machine-print:after { display:none }
+  #dev .output { margin-top:4px }
+}
+@media(max-width:520px) {
+  #dev .snippet pre { font-size:12px; padding:16px 12px; white-space:pre-wrap; overflow-wrap:anywhere }
+  #dev .manuals { gap:2px 14px; justify-content:flex-start }
+  #dev .output,.output > div { font-size:13px; gap:12px }
+  #dev .output a { gap:4px }
+  #dev #usage { margin-block:15px }
+  #dev .interfaces button { padding-bottom:9px !important }
+}
+@media(max-width:370px) {
+  #dev .output,.output > div { gap:8px; font-size:12px }
+  #dev .snippet pre { font-size:11px }
+}

@@ -1,15 +1,13 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
-import FirstTips from './FirstTips.tsx'
+import Workspace from './Workspace.tsx'
+import Solo from './Solo.tsx'
+import type { LayersPanelProps } from './LayersPanel.tsx'
 import ImagesPanel from './ImagesPanel.tsx'
-import { CloseSheetIcon, OpenSheetIcon, RedoIcon, UndoIcon } from './icons.tsx'
 import Inspector from './Inspector.tsx'
 import Preview, { type Editing } from './Preview.tsx'
-import ToolRail from './ToolRail.tsx'
 import type { Point } from '../lib/annotate.ts'
 import { rememberToolStyle } from '../lib/tool-style.ts'
-import { m } from '../lib/i18n/index.ts'
 import { toolForKey, type Tool } from '../lib/tools.ts'
-import { IconButton, Panel } from './ui.tsx'
 import { displayOrder, findAnnotation } from '../lib/tree.ts'
 import type { NodePatch } from '../hooks/useShots.ts'
 import type {
@@ -25,13 +23,6 @@ import type {
   Settings,
   Shot,
 } from '../types.ts'
-
-/** Les panneaux flottent au-dessus du canvas : la boîte disponible est réduite
- *  d'autant. Images à gauche (240 px), inspecteur à droite (288 px), barre
- *  d'outils en haut et barre du document en bas. */
-const INSET = { left: 280, right: 328, top: 80, bottom: 76 }
-/** Sous 1100 px : l'inspecteur devient une feuille, le canvas s'élargit. */
-const NARROW_INSET = { left: 280, right: 20, top: 80, bottom: 76 }
 
 const ANNOTATION_KIND: Record<Tool, AnnotationKind | 'select'> = {
   SEL: 'select',
@@ -56,7 +47,7 @@ export type EditorScreenProps = {
   selectedLayerIds: readonly string[]
   /** La section « Style » de l'inspecteur, quand un style est appliqué. */
   style: ReactNode
-  /** Vrai sous 1100 px : l'inspecteur se replie en feuille. */
+  /** Vrai sous 1000 px : l'inspecteur se replie en feuille. */
   narrow: boolean
   /** Dimensions de sortie, affichées sous le canvas. */
   output: { width: number; height: number } | null
@@ -97,10 +88,9 @@ export type EditorScreenProps = {
  * combiné, une image ou vingt, c'est le même écran.
  */
 export default function EditorScreen(props: EditorScreenProps) {
-  const { scene, shots, narrow } = props
+  const { scene, shots } = props
   /** L'outil reste en main après un tracé : `Escape` ou `V` le rendent. */
   const [tool, setTool] = useState<Tool>('SEL')
-  const [sheetOpen, setSheetOpen] = useState(false)
   const [editing, setEditing] = useState<Editing | null>(null)
   /** Point d'ancrage d'une sélection de plage (⇧-clic dans le panneau). */
   const anchor = useRef<string | null>(null)
@@ -111,8 +101,6 @@ export default function EditorScreen(props: EditorScreenProps) {
      montre exactement ce que l'export produira — ce que garantissait l'ancien
      mode Compose — et `Escape` y ramène en un geste. Le `Preview` tient déjà
      cette règle : sans `selectedIds`, il n'affiche ni cadre ni poignée. */
-
-  const inset = narrow ? NARROW_INSET : INSET
 
   // Largeur d'une fenêtre à l'échelle 1 : l'inspecteur en a besoin pour
   // afficher l'élévation en pixels plutôt qu'en fraction abstraite.
@@ -205,14 +193,74 @@ export default function EditorScreen(props: EditorScreenProps) {
     [activeShot, onSelectLayers],
   )
 
-  const center = { paddingLeft: inset.left, paddingRight: inset.right }
-  const sheetLabel = sheetOpen ? m.workspace.editor.closeInspector : m.workspace.editor.openInspector
+  const layers: LayersPanelProps = {
+    shot: activeShot,
+    selectedIds: props.selectedLayerIds,
+    onSelect: selectLayers,
+    onPatch: (id, patch) => activeShot && props.onPatchNode(activeShot.id, id, patch),
+    onMove: (ids, parentId, index) =>
+      activeShot && props.onMoveLayers(activeShot.id, ids, parentId, index),
+  }
+  const images = (pick: (next: Tool) => void) => {
+    if (shots.length === 1 && activeShot) {
+      return <Solo shot={activeShot} layers={layers} tool={tool} onPick={pick}
+        onNew={props.onNewSession} onAdd={props.onAddShot} onCapture={props.onCaptureTab} />
+    }
+    return (
+      <ImagesPanel
+        shots={shots}
+        activeId={props.activeShotId}
+        members={props.members}
+        mode={props.mode}
+        queue={props.queue}
+        onMode={props.onMode}
+        onActivate={props.onActivate}
+        onToggleMember={props.onToggleMember}
+        onReorder={props.onReorderShots}
+        onAdd={props.onAddShot}
+        onCaptureTab={props.onCaptureTab}
+        onNewSession={props.onNewSession}
+        layers={layers}
+      />
+    )
+  }
+  const preferences = (
+    <Inspector
+      onDeselect={() => props.onSelectLayers(null, [], false)}
+      style={props.style}
+      layer={
+        props.selectedLayerIds.length > 0
+          ? {
+              shot: activeShot,
+              selectedIds: props.selectedLayerIds,
+              onPatch: patchAnnotation,
+              onDelete: props.onDeleteLayers,
+              onMove: props.onMoveLayer,
+              onGroup: props.onGroupLayers,
+              onUngroup: props.onUngroupLayer,
+            }
+          : null
+      }
+      document={{
+        settings: scene.settings,
+        composition: scene.composition,
+        palette: scene.palette,
+        windowWidth,
+        landscape,
+        combined: props.mode === 'combined',
+        activeShot,
+        onChange: props.onChange,
+        onCompose: props.onCompose,
+        onPlace: props.onPlace,
+        onPickBackgroundImage: props.onPickBackgroundImage,
+      }}
+    />
+  )
 
   return (
-    <div className="stage-grain absolute inset-x-0 top-[58px] bottom-0">
+    <Workspace editor={props} tool={tool} onPick={setTool} images={images} preferences={preferences}>
       <Preview
         scene={scene}
-        inset={inset}
         onKeys={keys}
         tool={ANNOTATION_KIND[tool]}
         selectedIds={props.selectedLayerIds}
@@ -231,96 +279,6 @@ export default function EditorScreen(props: EditorScreenProps) {
         onEdit={closeEdit}
         onEditText={(shotId, id, text) => onPatchAnnotation(shotId, id, { text })}
       />
-
-      {/* Barre d'outils et barre du document, centrées sur la zone de dessin
-          et non sur l'écran : les panneaux latéraux n'ont pas la même largeur. */}
-      <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center" style={center}>
-        <ToolRail active={tool} onPick={setTool} />
-      </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-2" style={center}>
-        <FirstTips />
-        <Panel className="pointer-events-auto flex items-center gap-1 rounded-lg px-2 py-1.5">
-          <IconButton icon={UndoIcon} label={m.core.shortcuts.undo} shortcut="⌘Z" tipSide="top" disabled={!props.canUndo} onClick={props.onUndo} />
-          <IconButton icon={RedoIcon} label={m.core.shortcuts.redo} shortcut="⇧⌘Z" tipSide="top" disabled={!props.canRedo} onClick={props.onRedo} />
-          {props.output && (
-            <span className="t-mono-micro px-2 whitespace-nowrap text-dim">
-              {props.output.width} × {props.output.height}
-            </span>
-          )}
-        </Panel>
-      </div>
-
-      <ImagesPanel
-        shots={shots}
-        activeId={props.activeShotId}
-        members={props.members}
-        mode={props.mode}
-        queue={props.queue}
-        onMode={props.onMode}
-        onActivate={props.onActivate}
-        onToggleMember={props.onToggleMember}
-        onReorder={props.onReorderShots}
-        onAdd={props.onAddShot}
-        onCaptureTab={props.onCaptureTab}
-        onNewSession={props.onNewSession}
-        layers={{
-          shot: activeShot,
-          selectedIds: props.selectedLayerIds,
-          onSelect: selectLayers,
-          onPatch: (id, patch) => activeShot && props.onPatchNode(activeShot.id, id, patch),
-          onMove: (ids, parentId, index) =>
-            activeShot && props.onMoveLayers(activeShot.id, ids, parentId, index),
-        }}
-      />
-
-      {/* Sous 1100 px l'inspecteur devient une feuille rétractable ancrée à
-          droite : il n'y a plus la place de le laisser flotter en permanence. */}
-      {narrow && (
-        <button
-          type="button"
-          onClick={() => setSheetOpen((open) => !open)}
-          aria-expanded={sheetOpen}
-          title={sheetLabel}
-          aria-label={sheetLabel}
-          className="panel absolute top-4 right-5 z-20 flex size-9 items-center justify-center rounded-md text-ink-soft hover:text-ink"
-        >
-          {sheetOpen ? <CloseSheetIcon /> : <OpenSheetIcon />}
-        </button>
-      )}
-
-      {(!narrow || sheetOpen) && (
-        <Inspector
-          offset={narrow}
-          onDeselect={() => props.onSelectLayers(null, [], false)}
-          style={props.style}
-          layer={
-            props.selectedLayerIds.length > 0
-              ? {
-                  shot: activeShot,
-                  selectedIds: props.selectedLayerIds,
-                  onPatch: patchAnnotation,
-                  onDelete: props.onDeleteLayers,
-                  onMove: props.onMoveLayer,
-                  onGroup: props.onGroupLayers,
-                  onUngroup: props.onUngroupLayer,
-                }
-              : null
-          }
-          document={{
-            settings: scene.settings,
-            composition: scene.composition,
-            palette: scene.palette,
-            windowWidth,
-            landscape,
-            combined: props.mode === 'combined',
-            activeShot,
-            onChange: props.onChange,
-            onCompose: props.onCompose,
-            onPlace: props.onPlace,
-            onPickBackgroundImage: props.onPickBackgroundImage,
-          }}
-        />
-      )}
-    </div>
+    </Workspace>
   )
 }

@@ -7,6 +7,9 @@ import { takeHandoff, type Handoff } from '../lib/store.ts'
 /** Lue une seule fois par chargement de page : le double montage de
  *  `StrictMode` lirait sinon deux fois la capture avant qu'elle soit effacée. */
 let handoff: Promise<Handoff | undefined> | null = null
+export function incomingCapture() {
+  return handoff ??= takeHandoff()
+}
 
 type ImageInput = {
   error: string | null
@@ -36,7 +39,7 @@ type ImageInput = {
  * Le hook ne stocke pas les images : plusieurs shots peuvent coexister, c'est
  * `App` qui en tient la liste.
  */
-export function useImageInput(onImages: (images: HTMLImageElement[], files: File[]) => void): ImageInput {
+export function useImageInput(onImages: (images: HTMLImageElement[], files: File[], layers?: Handoff['layers']) => void): ImageInput {
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -44,7 +47,7 @@ export function useImageInput(onImages: (images: HTMLImageElement[], files: File
   const handler = useRef(onImages)
   handler.current = onImages
 
-  const accept = useCallback(async (files: File[]) => {
+  const accept = useCallback(async (files: File[], layers?: Handoff['layers']) => {
     if (files.length === 0) {
       setError(m.messages.input.noImage)
       return
@@ -52,7 +55,7 @@ export function useImageInput(onImages: (images: HTMLImageElement[], files: File
     try {
       const images = await Promise.all(files.map(loadImage))
       setError(null)
-      handler.current(images, files)
+      handler.current(images, files, layers)
     } catch (cause: unknown) {
       setError(
         cause instanceof Error ? cause.message : m.messages.input.openFailed,
@@ -79,10 +82,9 @@ export function useImageInput(onImages: (images: HTMLImageElement[], files: File
   // La capture collée sur la landing, déposée en IndexedDB avant d'arriver ici.
   useEffect(() => {
     let alive = true
-    handoff ??= takeHandoff()
-    handoff
+    incomingCapture()
       .then((found) => {
-        if (alive && found) void accept([new File([found.blob], found.name, { type: found.blob.type })])
+        if (alive && found) void accept([new File([found.blob], found.name, { type: found.blob.type })], found.layers)
       })
       .catch((cause: unknown) => {
         if (alive) setError(cause instanceof Error ? cause.message : m.messages.input.handoffFailed)

@@ -15,8 +15,6 @@ type InspectorProps = {
   style?: ReactNode
   /** Retour aux réglages du document — l'équivalent d'`Escape`. */
   onDeselect: () => void
-  /** Descendu sous le bouton de la feuille rétractable, en mode étroit. */
-  offset?: boolean
 }
 
 /**
@@ -25,11 +23,9 @@ type InspectorProps = {
  * sélectionné montre le document. Les deux ne s'empilent plus : on sait
  * toujours ce qu'on règle.
  */
-export default function Inspector({ layer, document, style, onDeselect, offset = false }: InspectorProps) {
+export default function Inspector({ layer, document, style, onDeselect }: InspectorProps) {
   return (
-    <Panel
-      className={`absolute right-5 z-10 max-h-[calc(100%-32px)] w-72 space-y-4 overflow-y-auto p-4 ${offset ? 'top-[64px]' : 'top-4'}`}
-    >
+    <Panel className="space-y-4">
       {layer ? (
         <>
           <Button variant="ghost" onClick={onDeselect} className="-mx-2 -mt-1 px-2" title={keyLabel(m.inspector.panel.backTitle, MAC)}>

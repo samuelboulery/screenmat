@@ -106,7 +106,8 @@ function takeHeading(lines: string[], i: number, headings: Heading[], prefix: st
       // L'ancre se copie d'un clic droit : une section de référence se cite.
       children: [
         ...renderInline(text),
-        { tag: 'a', attrs: { class: 'anchor', href: `#${id}`, 'aria-label': `Link to ${text}` }, children: ['#'] },
+        { tag: 'a', attrs: { class: 'anchor', href: `#${id}`, 'aria-label': `Link to ${text}` },
+          children: [{ tag: 'i', attrs: { 'data-icon': 'link' } }] },
       ],
     },
     next: i + 1,

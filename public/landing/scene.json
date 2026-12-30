@@ -1,0 +1,18 @@
+{
+  "shots": [{ "input": "source.webp", "name": "Flora" }],
+  "settings": {
+    "ratio": "auto",
+    "padding": 0.102,
+    "radius": 0.013,
+    "shadow": 0.92,
+    "frame": "browser",
+    "url": "flora.fr/herbier/pavot",
+    "seed": 3,
+    "contrast": 1.75,
+    "shapes": 8,
+    "shapeOpacity": 0.96,
+    "grain": 0.32,
+    "saturation": 1.08
+  },
+  "scale": 1
+}

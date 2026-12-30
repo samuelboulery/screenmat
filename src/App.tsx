@@ -13,6 +13,7 @@ import { Button, ErrorNote } from './components/ui.tsx'
 import { useBatch } from './hooks/useBatch.ts'
 import { useDocument } from './hooks/useDocument.ts'
 import { useBatchExport } from './hooks/useBatchExport.ts'
+import { useExample } from './hooks/useExample.ts'
 import { useExport } from './hooks/useExport.ts'
 import { useImageInput } from './hooks/useImageInput.ts'
 import { useDocumentHistory } from './hooks/useHistory.ts'
@@ -34,6 +35,7 @@ import { canCaptureTab } from './lib/tab-capture.ts'
 import { getHistoryBlobs } from './lib/store.ts'
 import { exportStyle, parseSettings } from './lib/styles.ts'
 import { isWallpaper } from './lib/wallpapers.ts'
+import type { Annotation } from './types.ts'
 
 /** Ce qu'un `<input type=file>` sert à choisir, selon le bouton cliqué. */
 type PickTarget = 'shot' | SideTarget
@@ -63,16 +65,18 @@ export default function App() {
   const { settings, setSettings, composition, setComposition, scale, setScale, patch, compose } = doc
 
   const shots = useShots()
+  const openExample = useExample(shots, doc, setFailure)
   const library = useLibrary()
   const batch = useBatch()
-  const narrow = useNarrow()
+  const narrow = useNarrow(1000)
   const { confirm, dialog } = useConfirm()
   const help = useShortcutsPanel()
   const onImages = useCallback(
-    (images: HTMLImageElement[], files: File[]) =>
+    (images: HTMLImageElement[], files: File[], layers?: Annotation[]) =>
       shots.add(
         images,
         files.map((file) => file.name.replace(/\.[a-z0-9]+$/i, '')),
+        layers,
       ),
     [shots],
   )
@@ -84,7 +88,6 @@ export default function App() {
   const styles = useStyleActions(library, settings, restyle)
   const { activeStyle, watermarkImage } = styles
 
-  /* --- Scène ------------------------------------------------------------ */
 
   const wallpaper = useWallpaper(settings.background, 'full', setFailure)
 
@@ -102,7 +105,6 @@ export default function App() {
     watermarkImage,
   })
 
-  /* --- Export ----------------------------------------------------------- */
 
   const exporter = useExport(library.addHistory, library.activeStyleId)
 
@@ -174,14 +176,15 @@ export default function App() {
   const reopen = useCallback(
     async (id: string) => {
       const entry = library.history.find((item) => item.id === id)
-      // Rouvrir remplace la session : même garde que « New session ».
-      const replacing = shots.shots.length > 0
-      if (replacing && !(await confirm(m.workspace.confirm.reopen))) return
+      // Même à vide, prévenir que les masques ne suivent pas l’original.
+      if (!(await confirm(m.workspace.confirm.reopen))) return
       try {
         const blobs = await getHistoryBlobs(id)
         if (!entry || !blobs) throw new Error(m.workspace.history.gone)
         shots.replaceAll([await loadImage(blobs.source)], [entry.name])
         batch.reset()
+        batchExport.reset()
+        doc.reset()
       } catch (cause: unknown) {
         setFailure(cause instanceof Error ? cause.message : m.workspace.history.reopenFailed)
         return
@@ -191,7 +194,7 @@ export default function App() {
       // `rgba(NaN, …)` au rendu. IndexedDB est une frontière, comme un import.
       setSettings(parseSettings(entry.settings))
     },
-    [library.history, shots, setSettings, confirm, batch],
+    [library.history, shots, setSettings, confirm, batch, batchExport, doc],
   )
 
   const purge = () =>
@@ -219,7 +222,6 @@ export default function App() {
     setFailure(null)
   }, [shots, batch, doc, confirm])
 
-  /* --- Rendu ------------------------------------------------------------ */
 
   const empty = shots.shots.length === 0
   // Hors écran d'import — qui l'affiche lui-même —, `input.error` rejoint la
@@ -275,77 +277,77 @@ export default function App() {
   )
 
   return (
-    <div className="stage-grain relative h-full" {...input.dropHandlers}>
-      <TopBar actions={actions} onHelp={help.open} />
+    <div className="studio relative" {...input.dropHandlers}>
+      <TopBar scene={scene} scale={scale} actions={actions} onHelp={help.open} />
 
-      <main>
-        {empty ? (
-          <ImportScreen
-            dragging={input.dragging}
-            error={input.error}
-            lastStyle={library.styles.find((style) => style.id === library.lastStyleId)?.name ?? null}
-            lastStyleArmed={Boolean(activeStyle) && activeStyle?.id === library.lastStyleId}
-            recents={library.history.slice(0, 4)}
-            onPick={() => pick('shot')}
+      {empty ? (
+        <ImportScreen
+          onExample={openExample}
+          onRedo={history.canRedo ? history.redo : undefined}
+          dragging={input.dragging}
+          error={input.error}
+          lastStyle={library.styles.find((style) => style.id === library.lastStyleId)?.name ?? null}
+          lastStyleArmed={Boolean(activeStyle) && activeStyle?.id === library.lastStyleId}
+          recents={library.history.slice(0, 4)}
+          onPick={() => pick('shot')}
+          onCaptureTab={captureTab}
+          onUseLastStyle={() => library.lastStyleId && styles.apply(library.lastStyleId)}
+          onOpenRecent={(id) => void reopen(id)}
+        />
+      ) : (
+        scene && (
+          <EditorScreen
+            scene={scene}
+            shots={shots.shots}
+            activeShotId={shots.activeShotId}
+            members={shots.selection}
+            mode={output.mode}
+            queue={batch.queue}
+            selectedLayerIds={shots.selectedLayerIds}
+            style={
+              activeStyle && (
+                <StyleSection
+                  style={activeStyle}
+                  editing={styleEditing}
+                />
+              )
+            }
+            narrow={narrow}
+            output={size}
+            canUndo={history.canUndo}
+            canRedo={history.canRedo}
+            onUndo={history.undo}
+            onRedo={history.redo}
+            onNewSession={() => void newSession()}
+            onKeys={onCanvasKeys}
+            onChange={retune}
+            onCompose={anchored.recompose}
+            onPlace={shots.place}
+            onPan={shots.pan}
+            onMode={output.setMode}
+            onActivate={shots.activate}
+            onToggleMember={anchored.toggleMember}
+            onReorderShots={anchored.reorder}
+            onAddShot={() => pick('shot')}
             onCaptureTab={captureTab}
-            onUseLastStyle={() => library.lastStyleId && styles.apply(library.lastStyleId)}
-            onOpenRecent={(id) => void reopen(id)}
+            onPickBackgroundImage={() => pick('background')}
+            onCreateAnnotation={shots.createAnnotation}
+            onPatchAnnotation={shots.patchAnnotation}
+            onPatchNode={shots.patchNode}
+            onTranslateLayers={shots.translateLayers}
+            onDuplicateLayers={shots.duplicateLayers}
+            onDeleteLayers={shots.deleteLayers}
+            onMoveLayer={shots.moveLayer}
+            onMoveLayers={shots.moveLayers}
+            onGroupLayers={shots.groupLayers}
+            onUngroupLayer={shots.ungroupLayer}
+            onSelectLayers={(shotId, ids, additive) => {
+              if (shotId) shots.focusShot(shotId)
+              shots.selectLayers(ids, additive ? 'toggle' : 'replace')
+            }}
           />
-        ) : (
-          scene && (
-            <EditorScreen
-              scene={scene}
-              shots={shots.shots}
-              activeShotId={shots.activeShotId}
-              members={shots.selection}
-              mode={output.mode}
-              queue={batch.queue}
-              selectedLayerIds={shots.selectedLayerIds}
-              style={
-                activeStyle && (
-                  <StyleSection
-                    style={activeStyle}
-                    editing={styleEditing}
-                  />
-                )
-              }
-              narrow={narrow}
-              output={size}
-              canUndo={history.canUndo}
-              canRedo={history.canRedo}
-              onUndo={history.undo}
-              onRedo={history.redo}
-              onNewSession={() => void newSession()}
-              onKeys={onCanvasKeys}
-              onChange={retune}
-              onCompose={anchored.recompose}
-              onPlace={shots.place}
-              onPan={shots.pan}
-              onMode={output.setMode}
-              onActivate={shots.activate}
-              onToggleMember={anchored.toggleMember}
-              onReorderShots={anchored.reorder}
-              onAddShot={() => pick('shot')}
-              onCaptureTab={captureTab}
-              onPickBackgroundImage={() => pick('background')}
-              onCreateAnnotation={shots.createAnnotation}
-              onPatchAnnotation={shots.patchAnnotation}
-              onPatchNode={shots.patchNode}
-              onTranslateLayers={shots.translateLayers}
-              onDuplicateLayers={shots.duplicateLayers}
-              onDeleteLayers={shots.deleteLayers}
-              onMoveLayer={shots.moveLayer}
-              onMoveLayers={shots.moveLayers}
-              onGroupLayers={shots.groupLayers}
-              onUngroupLayer={shots.ungroupLayer}
-              onSelectLayers={(shotId, ids, additive) => {
-                if (shotId) shots.focusShot(shotId)
-                shots.selectLayers(ids, additive ? 'toggle' : 'replace')
-              }}
-            />
-          )
-        )}
-      </main>
+        )
+      )}
 
       <HistoryDrawer
         open={historyOpen}
@@ -359,13 +361,10 @@ export default function App() {
 
       {/* Les deux régions sont montées en permanence, vides comprises : une
           région insérée au moment de l'annonce n'est pas lue de façon fiable. */}
-      <div role="alert" className="absolute bottom-[128px] left-1/2 z-30 -translate-x-1/2">
+      <div role="alert" className="notice">
         {problem && <ErrorNote>{problem}</ErrorNote>}
       </div>
-      <p
-        role="status"
-        className="absolute bottom-[128px] left-1/2 z-30 -translate-x-1/2 font-mono text-[10px] whitespace-nowrap text-dim"
-      >
+      <p role="status" className="receipt">
         {!problem && (note ?? (exporter.copied ? m.workspace.app.copied : (exporter.status ?? '')))}
       </p>
 

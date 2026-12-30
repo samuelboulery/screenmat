@@ -1,3 +1,5 @@
+import { editorEn } from './editor.en.ts'
+import { editorFr } from './editor.fr.ts'
 import { coreEn } from './core.en.ts'
 import { coreFr } from './core.fr.ts'
 import { inspectorEn } from './inspector.en.ts'
@@ -19,13 +21,13 @@ export type Lang = 'en' | 'fr'
 
 export const LANG_KEY = 'sm-lang'
 
-const en = { core: coreEn, inspector: inspectorEn, workspace: workspaceEn, messages: messagesEn, landing: landingEn }
+const en = { editor: editorEn, core: coreEn, inspector: inspectorEn, workspace: workspaceEn, messages: messagesEn, landing: landingEn }
 
 export type Messages = typeof en
 
 const DICTIONARIES: Record<Lang, Messages> = {
   en,
-  fr: { core: coreFr, inspector: inspectorFr, workspace: workspaceFr, messages: messagesFr, landing: landingFr },
+  fr: { editor: editorFr, core: coreFr, inspector: inspectorFr, workspace: workspaceFr, messages: messagesFr, landing: landingFr },
 }
 
 /** Le choix mémorisé s'il est valide, sinon la première langue du navigateur. */

@@ -1,5 +1,7 @@
-import type { HistoryEntry, Style } from '../types.ts'
+import type { Annotation, HistoryEntry, Style } from '../types.ts'
 import { m } from './i18n/index.ts'
+import { isRecord } from './parse.ts'
+import { parseAnnotation } from './spec.ts'
 
 const DB_NAME = 'screenmat'
 const DB_VERSION = 2
@@ -174,7 +176,7 @@ export async function purgeOldest(targetBytes = QUOTA_WARNING_BYTES): Promise<nu
 
 /* --- Passage landing → éditeur ------------------------------------------ */
 
-export type Handoff = { blob: Blob; name: string }
+export type Handoff = { blob: Blob; name: string; layers?: Annotation[] }
 
 /** Au-delà, une capture jamais reprise n'est plus attendue : pas de surprise
  *  des jours plus tard. */
@@ -201,5 +203,7 @@ export async function takeHandoff(): Promise<Handoff | undefined> {
     transaction.onabort = () => reject(transaction.error ?? new Error(m.messages.storage.handoffFailed))
   })
   if (!found || Date.now() - found.at > HANDOFF_TTL) return undefined
-  return { blob: found.blob, name: found.name }
+  // Les dépôts antérieurs à Empreinte ne contiennent que l’image.
+  const layers = Array.isArray(found.layers) ? found.layers.filter(isRecord).map(layer => parseAnnotation(layer)) : []
+  return { blob: found.blob, name: found.name, layers }
 }

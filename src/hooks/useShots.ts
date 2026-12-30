@@ -43,7 +43,7 @@ export type ShotsState = {
   selectedLayerIds: string[]
   /** L'unique calque sélectionné, `null` dès qu'ils sont zéro ou plusieurs. */
   selectedLayerId: string | null
-  add: (images: HTMLImageElement[], names: string[]) => void
+  add: (images: HTMLImageElement[], names: string[], layers?: Annotation[]) => void
   replaceAll: (images: HTMLImageElement[], names: string[]) => void
   /** Fait entrer ou sortir un shot de la composition, sans changer l'actif :
    *  cliquer une image ne vide plus jamais la sélection du lot. */
@@ -95,17 +95,17 @@ export function useShots(): ShotsState {
   const [selection, setSelection] = useState<string[]>([])
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([])
 
-  const build = (images: HTMLImageElement[], names: string[]): Shot[] =>
+  const build = (images: HTMLImageElement[], names: string[], layers: Annotation[] = []): Shot[] =>
     images.map((image, index) => ({
       id: nextId('shot'),
       name: names[index] ?? `shot-${index + 1}`,
       image,
       palette: extractPalette(image),
-      layers: [],
+      layers: index === 0 ? layers : [],
     }))
 
-  const add = useCallback((images: HTMLImageElement[], names: string[]) => {
-    const fresh = build(images, names)
+  const add = useCallback((images: HTMLImageElement[], names: string[], layers?: Annotation[]) => {
+    const fresh = build(images, names, layers)
     if (fresh.length === 0) return
     setShots((current) => [...current, ...fresh])
     setActiveShotId((current) => current || fresh[0].id)

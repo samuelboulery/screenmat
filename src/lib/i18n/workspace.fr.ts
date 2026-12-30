@@ -119,9 +119,9 @@ export const workspaceFr: typeof workspaceEn = {
     fallback: 'Confirmer',
     cancel: 'Annuler',
     reopen: {
-      title: 'Remplacer les images en cours ?',
-      body: 'Rouvrir cet export ferme les images et les calques sur lesquels vous travaillez.',
-      action: 'Rouvrir',
+      title: 'Rouvrir la capture originale ?',
+      body: 'L’original s’ouvre sans annotations ni masques et remplace tout document en cours. Vérifiez les informations privées avant tout nouvel export.',
+      action: 'Ouvrir l’original',
     },
     purge: {
       title: 'Supprimer les exports les plus anciens ?',

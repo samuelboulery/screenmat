@@ -1,7 +1,7 @@
 /* Barre haute, outils, raccourcis, touches : ce que tout l'éditeur partage. */
 
 export const coreEn = {
-  title: 'screenmat — editor',
+  title: 'Screenmat — editor',
   topBar: {
     local: 'LOCAL',
     docs: 'Dev docs',

@@ -1,0 +1,113 @@
+@font-face {
+  font-family: Newsreader;
+  src: url(/fonts/newsreader.woff2) format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* L’encre du chrome n’intervient jamais dans le rendu du document. */
+:root {
+  --font-sans: 'Helvetica Neue', Arial, sans-serif;
+  --font-display: Newsreader, Georgia, serif;
+  --color-stage: #f5f4f0;
+  --color-panel: var(--color-panel-solid);
+  --color-panel-solid: #fffefa;
+  --color-ink: #261f1b;
+  --color-ink-soft: #625852;
+  --color-dim: #69635c;
+  --color-hairline: #e4e0d9;
+  --color-hairline-strong: #c9c4bd;
+  --color-raised: #edeae4;
+  --color-sunken: #f5f3ee;
+  --color-accent: var(--color-ink);
+  --color-accent-ink: var(--color-ink);
+  --selection: #fff;
+  --selection-edge: #afa69b;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --gutter: clamp(24px, 2.9vw, 64px);
+  --curve: cubic-bezier(.22,.74,.18,1);
+  --desk-shadow: 0 1px 3px #24170b0c, 0 5px 16px -6px #24170b12;
+  --small-shadow: 0 0 0 1px #35180310, 0 1px 3px #24170b10;
+}
+
+:root[data-theme='dark'] {
+  --color-stage: #121110;
+  --color-panel: var(--color-panel-solid);
+  --color-panel-solid: #1d1b19;
+  --color-ink: #f8f5ed;
+  --color-ink-soft: #cdc7bd;
+  --color-dim: #b0aaa3;
+  --color-hairline: #393734;
+  --color-hairline-strong: #56514d;
+  --color-raised: #3a3531;
+  --color-sunken: #282421;
+  --color-accent: var(--color-ink);
+  --color-accent-ink: var(--color-ink);
+  --selection: #403a35;
+  --selection-edge: #92867d;
+  --desk-shadow: 0 2px 6px #0001, 0 8px 18px -8px #0004;
+  --small-shadow: 0 1px 4px #0002;
+}
+
+.studio {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: -.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio .t-mono-label {
+  font: 400 13px/1.35 var(--font-sans);
+  text-transform: none;
+  color: var(--color-ink-soft);
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+.studio :is(.solo h2,h2.t-mono-label,.pigments h2,.recents h2,.t-card-title) {
+  font: 500 21px/1.1 var(--font-display);
+  letter-spacing: -.04em;
+  color: var(--color-ink);
+  padding-top: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio .t-ui { font-size: 13px; font-weight: 500 }
+.studio .t-ui-small, .studio .t-mono-micro { font-size: 12px }
+.studio .t-mono-micro { letter-spacing: -.02em }
+.studio .t-key { font-size: 11px }
+.studio .sheen { background-image: none; transition: background-color .24s var(--curve), color .24s var(--curve) }
+.studio button.sheen.bg-accent:hover { background-color: color-mix(in srgb, var(--color-accent) 85%, var(--color-panel)) }
+.studio select { cursor: pointer }
+.studio option { color: var(--color-ink); background: var(--color-panel) }
+.studio .panel { backdrop-filter:none }
+.studio .sf-slider { height:24px; display:block }
+.studio .sf-slider::-webkit-slider-runnable-track { height: 2px }
+.studio .sf-slider::-moz-range-track { height: 2px }
+.studio .sf-slider::-webkit-slider-thumb {
+  background:var(--selection);
+  border:1px solid var(--color-dim);
+  box-shadow:0 1px 3px #24170b20;
+  width:13px;
+  height:13px;
+  margin-top:-5.5px;
+  transition:transform .2s,background .2s;
+}
+.studio .sf-slider:active::-webkit-slider-thumb { background:var(--color-ink); transform:scale(1.13) }
+.studio .sf-slider::-moz-range-thumb { background:var(--selection); border:1px solid var(--color-dim) }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mast, .workspace, .documents, .preferences { transition: background-color .32s var(--curve) }
+  .sheet[open], .preferences details[open] > div { animation: unfold .32s var(--curve) }
+  .first-layer, .solo .stack section, .gesture { animation: unfold .28s var(--curve) }
+  @keyframes unfold { from { opacity: .4; transform: translateY(-4px) } }
+}

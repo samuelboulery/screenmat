@@ -18,6 +18,7 @@ import type { Plugin } from 'vite'
 import { escapeAttr, toHtml } from './src/docs/html.ts'
 import { renderInline, renderMarkdown, type El, type Heading } from './src/docs/md.ts'
 import { PAGES } from './src/docs/pages.ts'
+import { withIcons } from './vite-icons.ts'
 
 type Doc = { slug: string; title: string; description: string; body: El[]; subs: Heading[] }
 
@@ -226,7 +227,7 @@ function fill(template: string, docs: Doc[], slug: string, siteUrl: string): str
     .replace(/(<meta name="twitter:description" content=")[^"]*"/, `$1${escapeAttr(description)}"`)
     .replace(/(<link rel="canonical" href=")[^"]*"/, `$1${escapeAttr(url)}"`)
     .replace(/(<nav id="toc"[^>]*>)<\/nav>/, `$1${toc(docs, slug)}</nav>`)
-    .replace(/(<main id="doc"[^>]*>)<\/main>/, `$1${toHtml(body)}</main>`)
+    .replace(/(<main id="doc"[^>]*>)<\/main>/, `$1${withIcons(toHtml(body))}</main>`)
 }
 
 /** Le sommaire de `/docs/` : les huit documents, leurs vrais liens, leur résumé. */

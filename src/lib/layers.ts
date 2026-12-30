@@ -2,13 +2,11 @@ import { badgeNumbers, badgeRadius, normalizeRect, toLength, toPixels, type Rect
 import { css, hexToRgb, inkOn } from './color.ts'
 import { windowTransform } from './frame.ts'
 import type { WindowBox } from './render.ts'
-import { layoutText, shadowFor } from './text.ts'
+import { layoutText, shadowFor, TEXT_FAMILIES } from './text.ts'
 import type { Annotation } from '../types.ts'
 
 /* Dessin des calques. Un seul chemin : la preview et l'export appellent les
    mêmes fonctions, avec la même `WindowBox` à des échelles différentes. */
-
-const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 
 const STAGE = 'rgba(7, 7, 10, 0.78)'
 
@@ -165,7 +163,8 @@ function drawBadge(
   }
 
   ctx.fillStyle = annotation.invert ? annotation.color : inkOn(annotation.color)
-  ctx.font = `600 ${toLength(annotation.size, box)}px ${MONO}`
+  // La même police embarquée en preview et dans Node stabilise les métriques du chiffre.
+  ctx.font = `600 ${toLength(annotation.size, box)}px ${TEXT_FAMILIES.mono}`
   fillInkCentered(ctx, String(number), cx, cy)
 }
 
@@ -173,8 +172,7 @@ function drawBadge(
  * Pose un texte pour que son **encre** soit centrée sur le point. `textAlign =
  * 'center'` centre la largeur d'avance et `textBaseline = 'middle'` la boîte
  * em : un « 1 » s'y lit décalé, d'un écart qui change avec la police et le
- * moteur — et la pile mono d'une pastille n'est pas la même d'une machine à
- * l'autre.
+ * moteur.
  */
 function fillInkCentered(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number): void {
   ctx.textAlign = 'left'

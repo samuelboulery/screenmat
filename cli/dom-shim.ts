@@ -44,11 +44,9 @@ g.Path2D ??= Path2D
 g.Image ??= Image
 g.ImageData ??= ImageData
 
-/* Les polices d'un calque texte sont celles de l'app, embarquées dans
- * `public/fonts/` : les enregistrer ici donne au CLI le même texte que la
- * preview, sans rien attendre de la machine hôte. La pile `MONO` de
- * `lib/layers.ts` et `lib/frame.ts` (barre d'URL, badges) reste sur les
- * polices système, chargées d'office par Skia.
+/* Les calques texte et les badges utilisent les polices de l'app, embarquées
+ * dans `public/fonts/`. La barre d'URL (`lib/frame.ts`) garde les polices
+ * système chargées par Skia.
  *
  * ponytail: Skia ne lit que l'instance par défaut d'une police variable — les
  * graisses 500 à 700 sont synthétisées. Embarquer des instances statiques si

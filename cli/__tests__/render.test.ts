@@ -146,7 +146,7 @@ describe('render — centrage du texte', () => {
 
   const center = (box: Box) => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 })
 
-  it.each([1, 3])('centre l’encre du chiffre dans sa pastille à l’échelle %i', async (scale) => {
+  it.each([1, 2, 3])('centre l’encre du chiffre dans sa pastille à l’échelle %i', async (scale) => {
     const { buffer } = await render({
       shots: [{
         input: shot,

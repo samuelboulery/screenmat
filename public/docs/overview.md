@@ -59,7 +59,7 @@ await writeFile(`hero.${format}`, buffer)
 
 ```bash
 # AI agent — register the MCP server once.
-claude mcp add screenmat -- pnpm dlx --package=screenmat screenmat-mcp
+claude mcp add screenmat -- pnpm --package=screenmat dlx screenmat-mcp
 # From a clone: claude mcp add screenmat -- node /absolute/path/to/screenmat/cli/mcp.ts
 ```
 

@@ -3,8 +3,17 @@ import { reduced } from './motion.ts'
 
 type Api = 'cli' | 'mcp' | 'api'
 
+// Après dlx, pnpm 10 interprète --package comme le nom du paquet à installer.
+const connection = `{
+  "mcpServers": {
+    "screenmat": {
+      "command": "pnpm",
+      "args": ["--package=screenmat", "dlx", "screenmat-mcp"]
+    }
+  }
+}`
+
 function sample(api: Api, frame: string, connecting: boolean) {
-  const connection = {mcpServers:{screenmat:{command:'pnpm',args:['dlx','--package=screenmat','screenmat-mcp']}}}
   if (api === 'cli') return 'pnpm dlx screenmat pavot.webp \\\n  --frame '+frame+' --ratio 16:9 \\\n  --seed 3 --scale 1'
   if (api === 'api') return [
     "import { render } from 'screenmat/node'",
@@ -15,7 +24,7 @@ function sample(api: Api, frame: string, connecting: boolean) {
     '})',
     "await writeFile('pavot-screenmat.' + format, buffer)",
   ].join('\n')
-  if (connecting) return JSON.stringify(connection, null, 2).replace(/\[\s+"dlx"[^]*?\]/,'["dlx", "--package=screenmat", "screenmat-mcp"]')
+  if (connecting) return connection
   return ['{','  "shots": [{ "input": "pavot.webp" }],','  "scale": 1,','  "settings": {',
     '    "frame": "' + frame + '", "ratio": "16:9", "seed": 3','  }','}'].join('\n')
 }

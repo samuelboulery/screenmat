@@ -6,7 +6,7 @@ inspect an image, list saved styles and render a screenshot.
 ## Connecting
 
 ```bash
-claude mcp add screenmat -- pnpm dlx --package=screenmat screenmat-mcp
+claude mcp add screenmat -- pnpm --package=screenmat dlx screenmat-mcp
 ```
 
 From a clone: `claude mcp add screenmat -- node /absolute/path/to/screenmat/cli/mcp.ts`.
@@ -18,7 +18,7 @@ Any MCP client works. The equivalent JSON configuration:
   "mcpServers": {
     "screenmat": {
       "command": "pnpm",
-      "args": ["dlx", "--package=screenmat", "screenmat-mcp"],
+      "args": ["--package=screenmat", "dlx", "screenmat-mcp"],
       "env": { "SCREENMAT_OUT": "/absolute/path/to/your/project/docs/images" }
     }
   }

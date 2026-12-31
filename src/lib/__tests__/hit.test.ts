@@ -1,3 +1,7 @@
+import { applyMatrix, windowMatrix } from '../frame.ts'
+import { BASE_HEIGHT, deckEdge, DEPTH, keyboardOffset, project } from '../mockups/projection.ts'
+import { pose } from '../mockups/presets.ts'
+import { marqueeCatch } from '../gesture.ts'
 import { describe, expect, it } from 'vitest'
 import { inWindow, layerAt, windowAt } from '../hit.ts'
 import { computeGeometry } from '../render.ts'
@@ -129,4 +133,41 @@ describe('layerAt', () => {
     const s = scene([shot('a', [boxAt({ x: 0.2, y: 0.2, w: 0.1, h: 0.1 })])])
     expect(layerAt(s, geometryFor(s), { x: -5000, y: -5000 })).toBeNull()
   })
+})
+
+it('attribue le clavier en plongée au bon portable', () => {
+  const s = scene([shot('a'), shot('b')], { layout: 'side' })
+  const settings = { ...s.settings, frame: 'macbook-pro' as const, rotateX: -47, rotateY: -18, rotateZ: -19 }
+  const two = { ...s, settings }
+  const geometry = geometryFor(two)
+  const box = geometry.windows[1]
+  const point = applyMatrix(windowMatrix(box), {
+    x: box.x + 0.39 * box.width, y: box.y + box.height + box.width * 0.35,
+  })
+  expect(windowAt(two, geometry, point, 'a')?.shotId).toBe('b')
+})
+
+it('teste les quatre axes du rectangle de sélection et du calque en rotation', () => {
+  const box = { ...geometryFor(scene([shot('a')])).window, x: 0, y: 0, width: 1000, height: 1000,
+    pose: { rotateX: 0, rotateZ: 45 } }
+  const inside = createAnnotation('box', { x: 0.5, y: 0.4, w: 0.03, h: 0.03 })
+  const outside = createAnnotation('box', { x: 0.5, y: 0.17, w: 0.03, h: 0.03 })
+  const from = { x: 300, y: 300 }, to = { x: 700, y: 700 }
+  expect(marqueeCatch([inside, outside], box, to, from)).toEqual([inside.id])
+})
+
+it('sélectionne le portable visé par sa tranche, même avec deux machines en vue de côté', () => {
+  const base = scene([shot('a'), shot('b')], { layout: 'side' })
+  const frame = 'macbook-pro'
+  const angles = pose(frame, 'right')
+  const s: Scene = { ...base, settings: { ...base.settings, frame, ...angles } }
+  const geometry = geometryFor(s)
+  const box = geometry.windows[1], k = box.width / 1000
+  const { dx, dy } = project(angles)
+  const deck = keyboardOffset(dx * DEPTH[frame], dy * DEPTH[frame], box.height / k)
+  const point = applyMatrix(windowMatrix(box), {
+    x: box.x + deckEdge(deck, -1) * 0.6 * k,
+    y: box.y + box.height + (deck.y * 0.6 - BASE_HEIGHT + 16) * k,
+  })
+  expect(windowAt(s, geometry, point)?.shotId).toBe('b')
 })

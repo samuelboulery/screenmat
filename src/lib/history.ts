@@ -7,6 +7,8 @@ import type { Composition, Settings, Shot } from '../types.ts'
 /** Ce qui s'annule : le document. La vue courante, le mode et l'échelle
  *  d'export n'en font pas partie — annuler une navigation surprendrait. */
 export type Snapshot = {
+  /** L'essai en galerie peut aussi choisir l'image active. */
+  gallery?: { from: string; to: string }
   shots: Shot[]
   settings: Settings
   composition: Composition
@@ -31,15 +33,16 @@ export function initHistory(present: Snapshot): History {
 }
 
 /**
- * Signature structurelle d'un instantané : identifiants des shots et de leurs
- * calques, groupes compris. Deux états de même signature ne diffèrent que par
+ * Signature structurelle d'un instantané : cadre, affectations des écrans,
+ * identifiants des shots et calques. Deux états de même signature ne diffèrent que par
  * des réglages — un glissement de slider, pas une création ni une suppression.
  *
  * Les groupes comptent : sans eux, en créer un ou le dissoudre passerait pour un
  * réglage et se ferait fusionner avec l'entrée d'historique précédente.
  */
 export function signature(snapshot: Snapshot): string {
-  return snapshot.shots.map((shot) => `${shot.id}:${nodeIds(shot.layers).join(',')}`).join('|')
+  const slots = JSON.stringify(snapshot.composition.screens ?? {})
+  return snapshot.settings.frame + '|' + slots + '|' + snapshot.shots.map((shot) => `${shot.id}:${nodeIds(shot.layers).join(',')}`).join('|')
 }
 
 /**

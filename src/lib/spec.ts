@@ -19,6 +19,7 @@ import { WATERMARK_POSITIONS } from './watermark.ts'
 import {
   DEFAULT_COMPOSITION,
   DEFAULT_PAN,
+  MAX_ZOOM,
   DEFAULT_PLACEMENT,
   type Annotation,
   type AnnotationKind,
@@ -113,11 +114,16 @@ export function parseScene(raw: string | unknown): SceneSpec {
     shots,
     palette: parsePalette(parsed.palette),
     watermark: parseWatermarkSpec(parsed.watermark),
-    background: isImageSource(parsed.background) ? parsed.background : undefined,
+    background: imageSource(parsed.background),
     scale: SCALES.includes(Math.round(num(parsed.scale, 2)) as (typeof SCALES)[number])
       ? Math.round(num(parsed.scale, 2))
       : 2,
   }
+}
+
+function imageSource(value: unknown): ImageSource | undefined {
+  if (!isImageSource(value)) return undefined
+  return typeof value === 'string' ? value.trim() : value
 }
 
 function parseShots(value: unknown): ShotSpec[] {
@@ -128,7 +134,7 @@ function parseShots(value: unknown): ShotSpec[] {
     .filter((shot) => isImageSource(shot.input))
     .slice(0, 24)
     .map((shot, index) => ({
-      input: typeof shot.input === 'string' ? shot.input.trim() : (shot.input as Uint8Array),
+      input: imageSource(shot.input)!,
       name: typeof shot.name === 'string' && shot.name.trim()
         ? shot.name.trim().slice(0, 64)
         : `shot-${index + 1}`,
@@ -145,6 +151,8 @@ export function parsePan(value: unknown): Pan {
   return {
     x: clamp(num(value.x, DEFAULT_PAN.x), 0, 1),
     y: clamp(num(value.y, DEFAULT_PAN.y), 0, 1),
+    ...(typeof value.zoom === 'number' && { zoom: clamp(num(value.zoom, 1), 1, MAX_ZOOM) }),
+    ...((value.fit === 'cover' || value.fit === 'contain') && { fit: value.fit }),
   }
 }
 
@@ -177,11 +185,16 @@ function parsePlacement(value: unknown): Placement {
 function parseLayers(value: unknown): Annotation[] {
   if (!Array.isArray(value)) return []
 
-  return value
+  const layers = value
     .filter(isRecord)
     .filter((layer) => (ANNOTATION_KINDS as readonly string[]).includes(String(layer.kind)))
-    .slice(0, 64)
-    .map(parseAnnotation)
+  if (layers.slice(64).some(layer => layer.kind === 'redaction')) {
+    throw new Error('A redaction exceeds the limit of 64 layers per shot')
+  }
+  return layers.slice(0, 64).map(layer => {
+    const parsed = parseAnnotation(layer)
+    return parsed.kind === 'redaction' ? { ...parsed, rect: parseMaskRect(layer.rect) } : parsed
+  })
 }
 
 export function parseAnnotation(value: Record<string, unknown>): Annotation {
@@ -286,6 +299,17 @@ function parseRect(value: unknown): FractionRect {
   }
 }
 
+// Un masque mal placé peut divulguer les pixels qu'il devait cacher. Sur les
+// pages longues, y et h peuvent valoir plusieurs fois la largeur de la fenêtre.
+function parseMaskRect(value: unknown): FractionRect {
+  const { x, y, w, h } = isRecord(value) ? value : {}
+  const valid = (n: unknown): n is number => typeof n === 'number' && Math.abs(n) <= 32
+  if (!valid(x) || !valid(y) || !valid(w) || !valid(h) || !w || !h) {
+    throw new Error('Invalid redaction rect: use finite x, y, w, h within ±32 and nonzero dimensions')
+  }
+  return { x, y, w, h }
+}
+
 function parseComposition(value: unknown): Composition {
   if (!isRecord(value)) return DEFAULT_COMPOSITION
   const d = DEFAULT_COMPOSITION
@@ -304,7 +328,7 @@ function parseWatermarkSpec(value: unknown): WatermarkSpec | undefined {
   if (!isRecord(value) || !isImageSource(value.path)) return undefined
 
   return {
-    path: typeof value.path === 'string' ? value.path.trim() : value.path,
+    path: imageSource(value.path)!,
     position: oneOf(value.position, WATERMARK_POSITIONS, 'bottom-right'),
     opacity: clamp(num(value.opacity, 0.6), 0, 1),
     size: clamp(num(value.size, 0.09), 0.01, 0.5),

@@ -24,7 +24,7 @@ The shell expands the glob, and each image is rendered and written on its own.
 ## A landing hero
 
 ```bash
-pnpm cli app.png --frame macbook --rotate-y -14 --ratio 16:9 --scale 3 --padding 0.09
+pnpm cli app.png --frame macbook --rotate-y=-14 --ratio 16:9 --scale 3 --padding 0.09
 ```
 
 `--rotate-y` tilts the window; layers tilt with it. Past ±16° the redaction
@@ -112,6 +112,30 @@ numbers is in [Coordinates](#coordinates-a-worked-example).
 A badge shows its rank among the badges of that shot — 1, 2, 3 in reading order
 of the array. The number is never stored, so reordering the array renumbers
 them.
+
+## Three displays with independent crops
+
+Save this as `studio.json` alongside your three images.
+
+```json
+{
+  "settings": { "frame": "canopy", "ratio": "4:3", "format": "webp" },
+  "shots": [
+    { "input": "desktop.png", "pan": { "fit": "contain" } },
+    { "input": "tablet.png", "pan": { "fit": "cover", "x": 0.7, "y": 0.2 } },
+    { "input": "phone.png", "pan": { "fit": "cover", "zoom": 1.3, "y": 0 } }
+  ],
+  "scale": 2
+}
+```
+
+```bash
+pnpm exec screenmat --spec studio.json --out launch.webp
+```
+
+Pass the same JSON object to `render()` or `screenmat_render`. Use `patio` or
+`signal` to change the studio. The tablet changes orientation between sets,
+so check the new crop with [inspect](#coordinates) before adding annotations.
 
 ## Two screenshots, one visual
 

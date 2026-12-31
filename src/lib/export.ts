@@ -1,9 +1,10 @@
 import { m } from './i18n/index.ts'
-import { loadWallpaper } from './image.ts'
+import { isMockup } from './mockups/geometry.ts'
+import { loadWallpaper, makeThumbnail } from './image.ts'
 import { harmonizePalettes } from './palette.ts'
 import { renderScene } from './render.ts'
 import { loadTextFonts, textFontsReady } from './text.ts'
-import { isWallpaper } from './wallpapers.ts'
+import { fillsCanvas, isStage, isWallpaper } from './wallpapers.ts'
 import { makeZip, type ZipEntry } from './zip.ts'
 import type { Format, Ratio, Scene, Settings, Shot } from '../types.ts'
 
@@ -118,6 +119,11 @@ export function humanSize(bytes: number): string {
     : m.messages.export.megabytes(bytes / 1024 / 1024)
 }
 
+// Réutiliser les pixels avant libération du canvas. Aucun export du lot
+// n'a besoin d'être décodé une seconde fois pour alimenter l'historique.
+const thumbnails = new WeakMap<Blob, string>()
+export const renderedThumbnail = (blob: Blob) => thumbnails.get(blob)
+
 /**
  * Rend la scène dans un canvas hors écran. Passe par `renderScene`, exactement
  * comme la preview : c'est ce qui garantit que le fichier correspond à ce qui
@@ -129,7 +135,9 @@ export function humanSize(bytes: number): string {
  */
 export async function renderToBlob(scene: Scene, scale: number): Promise<Blob> {
   const canvas = document.createElement('canvas')
-  const context = canvas.getContext('2d')
+  // Comme pour les échantillons de flou, privilégier la lecture côté CPU
+  // pour que les essais à petite échelle ne changent pas la netteté à l'export.
+  const context = canvas.getContext('2d', isStage(scene.settings.frame) ? { willReadFrequently: true } : undefined)
   if (!context) throw new Error(m.messages.export.noCanvas)
 
   // Une fois chargées, plus d'attente : le rendu reste synchrone jusqu'à
@@ -139,11 +147,17 @@ export async function renderToBlob(scene: Scene, scale: number): Promise<Blob> {
   // livrerait l'aplat qui tient sa place dans la preview.
   const kind = scene.settings.background
   const ready =
-    isWallpaper(kind) && !scene.backgroundImage
+    !fillsCanvas(scene.settings, scene.composition.layout) && isWallpaper(kind) && !scene.backgroundImage
       ? { ...scene, backgroundImage: await loadWallpaper(kind, 'full') }
       : scene
-  renderScene(context, ready, scale)
-  return canvasToBlob(canvas, scene.settings.format)
+  const { frame } = scene.settings
+  const prepared = isStage(frame) && !ready.stageImage
+    ? { ...ready, stageImage: await loadWallpaper(frame, 'full') }
+    : ready
+  renderScene(context, prepared, scale)
+  const blob = await canvasToBlob(canvas, scene.settings.format)
+  if (isStage(frame) || isMockup(frame)) thumbnails.set(blob, makeThumbnail(canvas))
+  return blob
 }
 
 export function sceneFilename(scene: Scene, scale: number): string {

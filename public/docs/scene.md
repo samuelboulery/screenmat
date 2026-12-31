@@ -61,18 +61,15 @@ Anywhere else, write the paths from where the command runs.
 
 ## How validation works
 
-A JSON produced by a machine is external input, exactly like a file dragged into
-the app. Three rules, applied everywhere:
+The JSON parser clamps most out-of-range settings, falls back to defaults for
+unknown enum values and skips unknown layer kinds. CLI flags and MCP schemas
+validate their own inputs first. Check the resolved settings if a value changed.
 
-- **Out of range is clamped**, not rejected. `"opacity": 42` renders at `1`.
-- **An unknown enum value falls back to its default.** `"frame": "tablet"`
-  renders an unframed screenshot.
-- **An unknown layer `kind` is dropped**, and the rest of the scene renders. A
-  visual missing one arrow beats a failed build because a model invented a
-  layer type.
-
-Only three things actually fail: a string that is not JSON, a top level that is
-not an object, and a `shots` array with no usable `input` in it.
+- Provide a JSON object with at least one usable shot. Multi-device studios require the exact [screen order and count](#scene-3d-studios).
+- Put `layers` inside the matching shot. Use at most 64 layers per shot. A redaction beyond that limit stops the render.
+- Give every redaction a finite `rect` with `x`, `y`, `w` and `h` between −32 and 32. Both dimensions must be nonzero. An active mask smaller than one pixel in its window at export scale fails validation.
+- User-supplied shots, background and watermark share an input budget of 128 MiB and 100 million decoded pixels. Bundled studio assets are cached separately. Decoding can allocate memory before these checks complete.
+- The Node.js renderer limits each output to 100 million pixels. Each side can be up to 16,383 pixels for WebP or 32,767 for PNG. Reduce the scale or change the layout if the scene is too large.
 
 ## Top level
 
@@ -94,10 +91,14 @@ what makes an export at scale 3 the exact homothety of the preview.
 
 | Field | Values | Default | Bounds |
 | --- | --- | --- | --- |
-| `frame` | `browser` `macbook` `iphone` `none` | `none` | A landscape screenshot lays the `iphone` on its side. |
+| `frame` | `browser` `macbook` `iphone` `none` `macbook-pro` `studio` `ipad` `iphone-pro` `pixel` `iphone-se` `print` `poster` `gallery` `podium` `folio` `cards` `vinyl` `portico` `console` `arcade` `nocturne` `parvis` `veil` `rift` `prism` `atelier` `steps` `duet` `tandem` `patio` `canopy` `signal` | `none` | A landscape screenshot lays the `iphone` on its side. |
+| `mockupFit` | `cover` `contain` | `cover` | Fill the display or fit the entire screenshot inside its safe area. Device mockups and 3D studios. |
+| `orientation` | `auto` `portrait` `landscape` | `auto` | Phone and tablet mockups. Auto follows the first shot. |
+| `finish` | `silver` `graphite` `gold` `cobalt` `sage` `orange` `lilac` | `silver` | The last four colours are for phones and tablets. Other frames fall back to silver. |
+| `lighting` | `neutral` `sun` `blinds` `neon` | `neutral` | Light on the mockup surface. |
 | `deviceRatio` | boolean | `false` | `macbook`, `iphone` only: the screen keeps the device ratio (16:10, 19.5:9) and crops the screenshot. |
 | `screenRatio` | `auto` `16:10` `16:9` `4:3` `1:1` | `auto` | `browser`, `none` only: ratio of the screen. Anything but `auto` crops the screenshot. |
-| `islandSide` | `left` `right` | `left` | `iphone` lying on its side: the short edge that carries the island. Moves nothing else. |
+| `islandSide` | `left` `right` | `left` | Camera side for landscape phones and tablet. |
 | `ratio` | `auto` `4:3` `1:1` `16:9` `9:16` | `4:3` | |
 | `background` | see [below](#scene-background-series) | `mesh` | `image` needs the top-level `background`. |
 | `theme` | `auto` `light` `dark` | `auto` | |
@@ -106,6 +107,8 @@ what makes an export at scale 3 the exact homothety of the preview.
 | `url` | string | `example.com` | Truncated at 200 characters. `frame=browser` only. |
 | `padding` | number | `0.065` | 0 to 0.3 |
 | `radius` | number | `0.018` | 0 to 0.08 |
+| `rotateX` | degrees | `0` | −55 to 55, subject to the model limits below |
+| `rotateZ` | degrees | `0` | −180 to 180, subject to the model limits below |
 | `rotateY` | degrees | `0` | −24 to 24 |
 | `shadow` | number | `1` | 0 to 2 |
 | `grain` | number | `0.35` | 0 to 1 |
@@ -124,6 +127,81 @@ background: how soft the mesh is, how many blobs it has, and how the whole
 backdrop is graded. They have no CLI flag and no MCP parameter — a scene file or
 a style is where they live. So do `ditherCell` and `ditherAngle`.
 
+### Mockups
+
+Device mockups have fixed display proportions. The laptop (`macbook-pro`) uses
+16:10 and the monitor (`studio`) uses 16:9. In portrait, `ipad` uses 3:4,
+`iphone-pro` 9:19.5, `pixel` 9:20 and `iphone-se` 9:16. Changing orientation
+leaves the screenshot upright. With `cover`, adjust `pan` to choose which part
+shows. With `contain`, the entire image fits below the camera and inside the
+rounded corners. The paper in `print`, `poster` and `gallery` follows the first
+shot's aspect ratio.
+
+Angles are stored with the style. The renderer applies limits per model.
+
+- Phones and tablets use all three axes. Positive X reveals the charging port on a portrait phone.
+- The laptop projects its keyboard in perspective from a fixed hinge. X is limited to −40° through 0°, Y to ±22°. At an oblique angle the camera looks down by at least half the absolute Y angle. Z is ignored. The editor offers front (0°, 0°), left (−16°, −20°), right (−16°, 20°) and above (−38°, 0°). In the above view, the lid opens to 112° to keep the screenshot legible while the keyboard stays on the desk.
+- `print` turns in the image plane by up to 18° in either direction. The monitor, poster and gallery frame stay upright.
+- The four classic frames retain their original Y tilt. Only these frames, phones and tablets use the additional convergence of a `tilt3d` composition.
+
+### 3D studios
+
+Nineteen fixed scenes use original Blender renders. The five multi-device
+studios take one shot per screen, even with the default `single` layout.
+For `duet` or `tandem`, pass the MacBook Pro or iPad first, then the iPhone.
+For `patio`, `canopy` and `signal`, pass exactly three shots in the order
+MacBook Pro, iPad, iPhone, regardless of their position in the scene.
+Each shot has its own `pan` and `layers`. `mockupFit` sets the default for all screens. A shot can override it with `pan.fit`.
+Lighting and glass reflections are applied after redaction.
+
+```json
+{
+  "shots": [
+    { "input": "desktop.png" },
+    { "input": "tablet.png", "pan": { "fit": "contain" } },
+    { "input": "mobile.png", "pan": { "x": 0.5, "y": 0, "zoom": 1.4 } }
+  ],
+  "settings": { "frame": "patio", "ratio": "4:3", "mockupFit": "cover" }
+}
+```
+
+For multi-device studios, the shared camera fixes the positions. Layout,
+placement, spacing and padding have no effect. Use `inspect` on each input.
+Read the top-level coordinates for the first image, `tablet` for the middle
+image in a trio and `phone` for the last image.
+
+| `frame` | Surface | Artwork ratio |
+| --- | --- | --- |
+| `patio` | MacBook Pro, portrait iPad and iPhone under terracotta arches | 16:10, 3:4 and 9:19.5 |
+| `canopy` | MacBook Pro, landscape iPad and iPhone on oak and green ceramic | 16:10, 4:3 and 9:19.5 |
+| `signal` | MacBook Pro, reclining landscape iPad and iPhone in amber light | 16:10, 4:3 and 9:19.5 |
+| `duet` | MacBook Pro and iPhone on limestone and a brass-trimmed plinth | 16:10 and 9:19.5 |
+| `tandem` | Landscape iPad and iPhone on ceramic and ultramarine | 4:3 and 9:19.5 |
+| `arcade` | Silver MacBook Pro in a sunlit stone arcade | 16:10 |
+| `nocturne` | Graphite MacBook Pro in blue light | 16:10 |
+| `console` | Desktop display on steel | 16:9 |
+| `rift` | Upright iPhone between bronze fins in amber light | 9:19.5 |
+| `prism` | iPhone on a slab of fluted glass | 9:19.5 |
+| `podium` | Phone on an anodised plinth | 9:19.5 |
+| `atelier` | Landscape iPad on a metal stand in a walnut interior | 4:3 |
+| `steps` | Portrait iPad and stylus on red ceramic steps | 3:4 |
+| `parvis` | Freestanding poster on a terracotta plaza | 2:3 |
+| `veil` | Print suspended from steel cables under a skylight | 16:10 |
+| `portico` | Outdoor billboard | 16:10 |
+| `folio` | Clothbound book | 55:76 |
+| `cards` | Stack of cards | 63:40 |
+| `vinyl` | Record sleeve | 1:1 |
+
+Use `contain` to keep the entire image clear of camera cutouts and rounded
+screen corners. To change the iPad orientation, select `atelier` or `steps`.
+Studio angles and orientation are fixed.
+
+The camera, material, shadows and lighting are part of the 3200 × 2400
+studio image. Each studio fills a 4:3 or auto canvas with the entire scene. Other ratios fit it inside the chosen background. Single studios
+ignore padding, placement and composition offsets. For the fourteen single-device and print studios, choosing a grid, stack or tilt layout repeats the studio once per shot.
+The app and package include all nineteen studios. Blender is only needed to
+regenerate the assets.
+
 ### Background series
 
 A generated background is drawn by the engine from the palette, and the same
@@ -133,14 +211,21 @@ shipped with screenmat: it ignores the palette and the seed.
 | Series | Values | Reads |
 | --- | --- | --- |
 | From the screenshot | `mesh` `gradient` `solid` | `blur`, `shapes`, `shapeOpacity` (mesh); `shapeOpacity` (gradient) |
+| Sets | `desk` `loft` `slate` `stone` `museum` `subway` | Local WebP, drawn as is |
 | macOS wallpapers | `golden-gate-light` `golden-gate-dark` `golden-gate-bridge` `tahoe-light` `tahoe-dark` `sequoia-light` `sequoia-dark` `sonoma-light` `sonoma-dark` `ventura-light` `ventura-dark` `monterey-light` `monterey-dark` `big-sur-day` `big-sur-night` | nothing — the image is drawn as is |
 | Windows wallpapers | `windows-11-light` `windows-11-dark` `windows-10` `windows-8` `windows-7` `windows-xp` | nothing — the image is drawn as is |
 | Dithered | `bayer` `halftone` `scanlines` `atkinson` `stipple` `crosshatch` `contours` `ridgelines` `riso` `glyphs` `truchet` | `ditherCell`, `ditherAngle`, `shapes`, `blur`, `seed` |
 
-The generated ones read `saturation` and `contrast`. `grain` applies to every
-background except the dithered ones, where it would blur the pattern, and the
-wallpapers, which are shown as they look on a desktop. They are © Apple Inc. and
-© Microsoft Corporation, and are not covered by screenmat's MIT licence. 
+All six sets ship with the web app and npm package. Four are original Blender
+renders at 2400 × 1800. Use the plaster atrium (`desk`) or walnut panelling
+(`loft`) for computers, brushed steel (`slate`) or ochre and stone (`stone`)
+for flat lays. The two AI-generated wall settings (`museum` and `subway`)
+are 1448 × 1086 and may look softer at large export scales.
+
+The generated backgrounds read `saturation` and `contrast`. Sets, system
+wallpapers and dithered patterns ignore `grain`.
+The macOS and Windows wallpapers are © Apple Inc. and
+© Microsoft Corporation, and are not covered by screenmat's MIT licence.
 `windows-11-*` and `windows-xp` are 3840 px wide; `windows-10`, `-8` and `-7`
 are 1920 px, so they soften at scale 3. A dithered
 background is two tones — the lightest and the darkest colour of the palette —
@@ -191,9 +276,9 @@ the whole composition up or down.
 | --- | --- | --- | --- |
 | `input` | path or bytes | required | A string path, or a `Uint8Array` from an in-memory caller. |
 | `name` | string | `shot-1`, `shot-2`… | Truncated at 64 characters. |
-| `layers` | array, 0 to 64 | `[]` | Extra layers are dropped. |
+| `layers` | array, 0 to 64 | `[]` | Extra layers are dropped unless one is a redaction. |
 | `placement` | `{ scale, dx, dy }` | `{1, 0, 0}` | `scale`: 0.2 to 3. `dx`/`dy`: −3 to 3. |
-| `pan` | `{ x, y }` | `{0.5, 0.5}` | 0 to 1 per axis. |
+| `pan` | `{ x?, y?, zoom?, fit? }` | `{ x: 0.5, y: 0.5 }` | 0 to 1 per axis. Mockups also support zoom from 1 to 3 and a fit override. |
 
 `placement` retouches one window on top of the layout: `scale` multiplies the
 common window width the composition computed, `dx` and `dy` shift that window in
@@ -205,8 +290,9 @@ composition centred on the layout alone. Move one window and nothing else moves
 or resizes — which also means a large enough offset pushes it past the edge, and
 that is your call, not a bug.
 
-`pan` only matters when a locked ratio (`deviceRatio`, `screenRatio`) crops the
-screenshot. It works like CSS `object-position`: per axis, 0 shows the start of
+For mockups and 3D studios, `pan.zoom` magnifies the source in `cover` mode. `pan.fit` accepts `cover` or `contain` on devices and in 3D studios. `contain` keeps the full image visible and ignores zoom. Classic frames use only the two position fields.
+
+When a frame crops the screenshot, `pan` works like CSS `object-position`. On each axis, 0 shows the start of
 the image, 1 the end, 0.5 the middle. An axis that fits is unaffected. Layers
 stay in the window frame — they do not follow a `pan` you change by hand, so ask
 [`inspect`](#coordinates) with the same `pan` before placing them.
@@ -222,7 +308,7 @@ before writing a single one.
 | Field | Type | Default | Bounds |
 | --- | --- | --- | --- |
 | `kind` | one of the seven | required | An unknown kind drops the layer. |
-| `rect` | `{ x, y, w, h }` | `{0,0,0,0}` | `x`/`y`: −2 to 3. `w`/`h`: −3 to 3, **signed**. |
+| `rect` | `{ x, y, w, h }` | `{0,0,0,0}` | `x`/`y`: −2 to 3. `w`/`h`: −3 to 3, **signed**. See [redaction limits](#scene-how-validation-works) for masks. |
 | `text` | string | `""` | ≤ 280 characters. `kind=text`. `\n` starts a new line. |
 | `font` | `sans` `mono` | `sans` | `kind=text`. Space Grotesk or JetBrains Mono, both bundled. |
 | `weight` | number | `600` | 400 to 700, rounded to the hundred. |
@@ -276,7 +362,8 @@ with contrasting ink when it was inverted.
 
 > **Redaction** is baked into the export. A layer marked `hidden` is skipped,
 > leaving the original pixels visible. Use a solid rectangle for private text
-> and verify its coverage in the exported file.
+> and verify its coverage in the exported file. Blur and pixelation may leave
+> details recognisable. The editor keeps the source in local history.
 
 ### Signed rects
 

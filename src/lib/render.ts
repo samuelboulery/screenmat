@@ -1,5 +1,8 @@
+import { fillsCanvas, isMultiStage, STUDIO_DEVICES, isStage } from './wallpapers.ts'
+import { studioSlots } from './mockups/slots.ts'
+import { isMockup } from './mockups/geometry.ts'
+import { cameraAngles, projectedSize, type Camera } from './mockups/projection.ts'
 import { renderAnnotations } from './layers.ts'
-import { renderRedactions } from './redact.ts'
 import { renderBackground } from './background.ts'
 import { SKEW, renderFrame, windowTransform } from './frame.ts'
 import { TITLE_BAR, titleBarOf, windowAspect } from './screen.ts'
@@ -15,6 +18,7 @@ import {
   type Scene,
   type Settings,
   type Shot,
+  type Stage,
 } from '../types.ts'
 
 /** Les calques d'un shot qui se dessinent. Un calque masqué disparaît du rendu,
@@ -42,11 +46,15 @@ export type WindowBox = {
   height: number
   /** Rotation autour de l'axe Y, en degrés. 0 pour une fenêtre de face. */
   rotateY: number
+  stage?: Stage
+  pose?: Omit<Camera, 'rotateY'>
   /** Échelle propre à cette fenêtre, 1 par défaut. Barre de titre et rayon de
    *  `geometry` sont donnés pour l'échelle 1 : c'est ce facteur qui les ramène
    *  à cette fenêtre-ci. */
   scale: number
-  /** Index du shot dessiné dans cette fenêtre. */
+  /** Appareil physique du studio quand la liste des captures a des trous. */
+  slot?: number
+  /** Index du shot dessiné dans cette fenêtre, -1 si la vitre est libre. */
   shot: number
 }
 
@@ -97,12 +105,12 @@ function autoColumns(count: number, gapX: number, gapY: number, targetRatio: num
 function gridOffsets(
   count: number,
   composition: Composition,
-  aspect: number,
+  size: { width: number; height: number },
   targetRatio: number,
 ): Offset[] {
   const gap = 0.04 + 0.2 * composition.spread
-  const gapX = 1 + gap
-  const gapY = aspect + gap
+  const gapX = size.width + gap
+  const gapY = size.height + gap
   const columns = Math.min(
     count,
     composition.columns > 0 ? composition.columns : autoColumns(count, gapX, gapY, targetRatio),
@@ -130,7 +138,7 @@ function gridOffsets(
 function layoutOffsets(
   count: number,
   composition: Composition,
-  aspect: number,
+  size: { width: number; height: number },
   targetRatio: number,
 ): Offset[] {
   const { layout, spread, converge, elevation } = composition
@@ -151,7 +159,7 @@ function layoutOffsets(
   }
 
   if (layout === 'side') {
-    return gridOffsets(n, composition, aspect, targetRatio)
+    return gridOffsets(n, composition, size, targetRatio)
   }
 
   // tilt3d : les fenêtres convergent vers le centre et se chevauchent.
@@ -179,6 +187,7 @@ function layoutOffsets(
 function extent(
   offsets: Offset[],
   aspect: number,
+  settings: Settings,
 ): { width: number; height: number; cx: number; cy: number } {
   let left = Infinity
   let right = -Infinity
@@ -186,14 +195,17 @@ function extent(
   let bottom = -Infinity
 
   for (const { dx, dy, rotateY } of offsets) {
-    const radians = (rotateY * Math.PI) / 180
-    const halfWidth = Math.abs(Math.cos(radians)) / 2
+    const radians = isStage(settings.frame) ? 0 : (rotateY * Math.PI) / 180
+    const size = isMockup(settings.frame) ? projectedSize(settings, aspect, rotateY) : null
+    const halfWidth = (size?.width ?? Math.abs(Math.cos(radians))) / 2
     // Le cisaillement pousse les coins hors de la boîte droite.
-    const halfHeight = aspect / 2 + Math.abs(Math.sin(radians)) * SKEW * halfWidth
-    left = Math.min(left, dx - halfWidth)
-    right = Math.max(right, dx + halfWidth)
-    top = Math.min(top, dy - halfHeight)
-    bottom = Math.max(bottom, dy + halfHeight)
+    const halfHeight = size ? size.height / 2 : aspect / 2 + Math.abs(Math.sin(radians)) * SKEW * halfWidth
+    const x = dx + (size?.cx ?? 0)
+    const y = dy + (size?.cy ?? 0)
+    left = Math.min(left, x - halfWidth)
+    right = Math.max(right, x + halfWidth)
+    top = Math.min(top, y - halfHeight)
+    bottom = Math.max(bottom, y + halfHeight)
   }
 
   return {
@@ -212,11 +224,17 @@ function extent(
 export function computeGeometry(
   imageWidth: number,
   imageHeight: number,
-  settings: Settings,
+  input: Settings,
   scale = 1,
   composition: Composition = DEFAULT_COMPOSITION,
   placements: readonly Placement[] = [DEFAULT_PLACEMENT],
 ): Geometry {
+  const stage = isStage(input.frame) ? input.frame : undefined
+  // En image seule le studio remplit le format disponible. Les autres
+  // cadres retrouvent leurs marges et leur placement en quittant le studio.
+  const devices = isMultiStage(input.frame) ? STUDIO_DEVICES[input.frame] : null
+  const fixed = stage && (devices || composition.layout === 'single')
+  const settings = stage ? { ...input, rotateY: 0, padding: fixed ? 0 : input.padding } : input
   const width = Math.max(1, Math.round(BASE_WIDTH * scale))
   const bar = titleBarOf(settings)
 
@@ -226,15 +244,20 @@ export function computeGeometry(
   // Ratio visé pour choisir les colonnes d'une grille. En `auto`, le canvas
   // épouse son contenu : on prend 4:3 comme forme de référence.
   const targetRatio = settings.ratio === 'auto' ? 4 / 3 : RATIOS[settings.ratio]
-  const offsets = layoutOffsets(placements.length, composition, aspect, targetRatio)
-  const spanned = extent(offsets, aspect)
+  const size = projectedSize(settings, aspect)
+  const offsets = devices
+    ? devices.map((_, shot) => ({ dx: 0, dy: 0, rotateY: 0, shot }))
+    : layoutOffsets(placements.length, composition, size, targetRatio)
+  const spanned = extent(offsets, aspect, settings)
+  const { rotateX, rotateZ, opening } = cameraAngles(settings)
+  const pose = isMockup(settings.frame) ? { rotateX, rotateZ, opening } : undefined
   const pad = settings.padding * width
 
   const place = (canvasWidth: number, canvasHeight: number, windowWidth: number): Geometry => {
     const boxes = offsets.map<WindowBox>((offset) => {
       // La retouche manuelle s'applique ici, après le cadrage : elle déplace et
       // redimensionne cette fenêtre-là, rien d'autre.
-      const placement = placements[offset.shot] ?? DEFAULT_PLACEMENT
+      const placement = fixed ? DEFAULT_PLACEMENT : placements[offset.shot] ?? DEFAULT_PLACEMENT
       const boxWidth = windowWidth * placement.scale
       const boxHeight = boxWidth * aspect
       return {
@@ -243,11 +266,13 @@ export function computeGeometry(
         x: canvasWidth / 2 + (offset.dx - spanned.cx + placement.dx) * windowWidth - boxWidth / 2,
         y:
           canvasHeight / 2 +
-          (offset.dy - spanned.cy + placement.dy + composition.offsetY) * windowWidth -
+          (offset.dy - spanned.cy + placement.dy + (fixed ? 0 : composition.offsetY)) * windowWidth -
           boxHeight / 2,
         width: boxWidth,
         height: boxHeight,
-        rotateY: offset.rotateY + settings.rotateY,
+        rotateY: stage ? 0 : cameraAngles(settings, offset.rotateY).rotateY,
+        stage,
+        pose,
         scale: placement.scale,
         shot: offset.shot,
       }
@@ -283,16 +308,9 @@ export function computeGeometry(
   return place(width, height, windowWidth)
 }
 
-/**
- * LE seul chemin de rendu. La preview l'appelle avec l'échelle de l'écran,
- * l'export avec 1, 2 ou 3. Redimensionne le canvas qu'on lui passe.
- */
-export function renderScene(
-  ctx: CanvasRenderingContext2D,
-  scene: Scene,
-  scale: number,
-): Geometry {
-  const { shots, palette, settings, composition } = scene
+/** Les fenêtres du studio restent dans l'ordre des appareils. Les captures
+ *  sont compactes, même lorsque le premier appareil est encore vide. */
+export function sceneGeometry({ shots, settings, composition }: Scene, scale = 1): Geometry {
   const first = shots[0]
   if (!first) throw new Error('Scene has no screenshot')
 
@@ -305,6 +323,27 @@ export function renderScene(
     shots.map((shot) => shot.placement ?? DEFAULT_PLACEMENT),
   )
 
+  const frame = settings.frame
+  if (!isMultiStage(frame) || shots.length >= STUDIO_DEVICES[frame].length) return geometry
+  const slots = studioSlots(shots, frame, composition.screens)
+  const windows = geometry.windows.map((box, slot) => {
+    const source = slots[slot]
+    return { ...box, slot, shot: source ? shots.indexOf(source) : -1 }
+  })
+  return { ...geometry, windows, window: windows.find(box => box.shot === 0) ?? windows[0] }
+}
+
+/**
+ * LE seul chemin de rendu. La preview l'appelle avec l'échelle de l'écran,
+ * l'export avec 1, 2 ou 3. Redimensionne le canvas qu'on lui passe.
+ */
+export function renderScene(
+  ctx: CanvasRenderingContext2D,
+  scene: Scene,
+  scale: number,
+): Geometry {
+  const { shots, palette, settings, composition } = scene
+  const geometry = sceneGeometry(scene, scale)
   ctx.canvas.width = geometry.width
   ctx.canvas.height = geometry.height
   ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -312,23 +351,23 @@ export function renderScene(
 
   // Les couleurs figées à la main passent avant celles de la capture — ici, à
   // un seul endroit : app, lot, CLI et MCP en héritent sans rien savoir.
-  renderBackground(ctx, geometry, settings.palette ?? palette, settings, scale, scene.backgroundImage)
+  if (!fillsCanvas(settings, composition.layout)) {
+    renderBackground(ctx, geometry, settings.palette ?? palette, settings, scale, scene.backgroundImage)
+  }
 
   // Aplati une fois par fenêtre : le rendu destructif et le rendu des
   // annotations lisent la même liste, en deux passes séparées.
-  const painted = geometry.windows.map((box) => {
-    const shot = shots[box.shot] ?? first
-    return { box, shot, layers: visible(shot) }
+  const painted = geometry.windows.flatMap((box) => {
+    const shot = shots[box.shot]
+    // Un écran en attente de sa capture conserve la vitre vierge du décor.
+    return shot ? [{ box, shot, layers: visible(shot) }] : []
   })
 
   for (const { box, shot, layers } of painted) {
     ctx.save()
     windowTransform(ctx, box)
-    renderFrame(ctx, box, geometry, shot.image, shot.palette, settings, shot.pan)
+    renderFrame(ctx, box, geometry, shot, settings, layers, scene.stageImage)
     ctx.restore()
-    // Le floutage est cuit dans les pixels, sous le clip de la fenêtre : la
-    // donnée masquée ne se retrouve jamais dans le fichier exporté.
-    renderRedactions(ctx, box, geometry, shot.image, layers, settings, shot.pan)
   }
 
   // Les calques non destructifs passent après toutes les fenêtres : en

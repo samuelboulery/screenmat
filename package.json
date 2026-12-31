@@ -1,7 +1,7 @@
 {
   "name": "screenmat",
-  "version": "0.1.3",
-  "description": "Frame, annotate and redact screenshots locally in the browser, from the CLI, or with the Node.js API and MCP server.",
+  "version": "0.2.0",
+  "description": "Frame, crop, annotate and redact screenshots in 3D studios and device mockups with the CLI, Node.js API and MCP server.",
   "license": "MIT",
   "author": "Samuel Boulery",
   "homepage": "https://screenmat.vercel.app/",
@@ -22,7 +22,11 @@
     "webp",
     "cli",
     "mcp",
-    "offline"
+    "offline",
+    "mockups",
+    "device",
+    "3d",
+    "print"
   ],
   "type": "module",
   "packageManager": "pnpm@10.12.1",
@@ -41,7 +45,9 @@
   },
   "files": [
     "dist-npm",
+    "public/docs",
     "README.md",
+    "README.fr.md",
     "LICENSE"
   ],
   "scripts": {
@@ -71,9 +77,9 @@
     "vitest": "^4.1.12"
   },
   "optionalDependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.0",
-    "@napi-rs/canvas": "^1.0.6",
+    "@modelcontextprotocol/sdk": "1.32.0",
+    "@napi-rs/canvas": "1.0.6",
     "playwright-core": "1.63.0",
-    "zod": "^4.6.7"
+    "zod": "4.6.7"
   }
 }

@@ -223,9 +223,9 @@ describe('parseScene — forme du floutage, fond et contour', () => {
     parseScene({ shots: [{ input: 'a.png', layers: [value] }] }).shots[0].layers?.[0]
 
   it('lit la forme d’un floutage, rectangle quand elle manque ou ment', () => {
-    expect(layer({ kind: 'redaction', redactionShape: 'ellipse' })).toMatchObject({ redactionShape: 'ellipse' })
-    expect(layer({ kind: 'redaction' })).toMatchObject({ redactionShape: 'rect' })
-    expect(layer({ kind: 'redaction', redactionShape: 'star' })).toMatchObject({ redactionShape: 'rect' })
+    expect(layer({ rect: { x: .1, y: .1, w: .1, h: .1 }, kind: 'redaction', redactionShape: 'ellipse' })).toMatchObject({ redactionShape: 'ellipse' })
+    expect(layer({ rect: { x: .1, y: .1, w: .1, h: .1 }, kind: 'redaction' })).toMatchObject({ redactionShape: 'rect' })
+    expect(layer({ rect: { x: .1, y: .1, w: .1, h: .1 }, kind: 'redaction', redactionShape: 'star' })).toMatchObject({ redactionShape: 'rect' })
   })
 
   it('donne au fond la couleur du trait quand il n’a pas la sienne', () => {

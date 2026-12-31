@@ -1,8 +1,7 @@
 import { normalizeRect, toPixels, type Rect } from './annotate.ts'
-import { windowPath, windowTransform } from './frame.ts'
-import { frameRadius, screenRect, sourceRect, type ScreenRect } from './screen.ts'
-import type { Geometry, WindowBox } from './render.ts'
-import type { Annotation, Pan, Settings } from '../types.ts'
+import { sourceRect, type ScreenRect } from './screen.ts'
+import type { WindowBox } from './render.ts'
+import type { Annotation, Pan } from '../types.ts'
 
 /* Le floutage. À part des autres calques (`layers.ts`) : lui ne dessine pas
    par-dessus le screenshot, il en remplace les pixels. */
@@ -16,6 +15,7 @@ const PIXEL_BLOCKS = 8
 const REDACTED = '#0B0B0F'
 
 /**
+ * Appelé sous la transformation et le clip du cadre, avant les reflets.
  * Cuit les zones floutées dans les pixels, sous le clip de la fenêtre. Jamais en
  * CSS : sinon l'export ne correspondrait plus à la preview et, pire, la donnée
  * masquée resterait lisible dans le fichier.
@@ -29,29 +29,23 @@ const REDACTED = '#0B0B0F'
 export function renderRedactions(
   ctx: CanvasRenderingContext2D,
   box: WindowBox,
-  geometry: Geometry,
+  screen: ScreenRect,
   image: HTMLImageElement,
   annotations: readonly Annotation[],
-  settings: Settings,
   pan?: Pan,
 ): void {
   const zones = annotations.filter((annotation) => annotation.kind === 'redaction')
   if (zones.length === 0) return
 
-  const screen = screenRect(box, geometry, settings)
+  const front = !box.stage && !box.rotateY && !box.pose?.rotateX && !box.pose?.rotateZ
   const visible = sourceRect(screen, image, pan)
-
-  ctx.save()
-  windowTransform(ctx, box)
-  windowPath(ctx, box, frameRadius(box, geometry, settings))
-  ctx.clip()
 
   for (const zone of zones) {
     const drawn = normalizeRect(toPixels(zone.rect, box))
     if (drawn.w < 1 || drawn.h < 1) continue
     // Fenêtre de face : la zone se cale sur les pixels. Un bord à cheval en
     // mêlerait deux — l'image et son flou —, et se lirait comme un contour.
-    const rect = box.rotateY === 0 ? snap(drawn) : drawn
+    const rect = front ? snap(drawn) : drawn
 
     ctx.save()
     if (zone.redactionShape === 'ellipse') {
@@ -74,14 +68,12 @@ export function renderRedactions(
     if (inside) {
       // Le bord du screenshot tombe rarement sur un pixel entier : le flou s'y
       // pose élargi, sinon ce pixel garderait une part de l'original.
-      const target = box.rotateY === 0 ? snap(inside) : inside
+      const target = front ? snap(inside) : inside
       const blocks = zone.redaction === 'pixel' ? PIXEL_BLOCKS : REDACTION_BLOCKS
       downsample(ctx, image, screen, visible, inside, target, blocks)
     }
     ctx.restore()
   }
-
-  ctx.restore()
 }
 
 /** Le rectangle élargi aux pixels entiers qu'il touche. */
@@ -105,7 +97,7 @@ function overflows(rect: Rect, screen: ScreenRect): boolean {
 }
 
 /** Part de `rect` qui tombe dans le screenshot, `null` si elle est vide. */
-function intersect(rect: Rect, screen: ScreenRect): Rect | null {
+export function intersect(rect: Rect, screen: ScreenRect): Rect | null {
   const x = Math.max(rect.x, screen.x)
   const y = Math.max(rect.y, screen.y)
   const right = Math.min(rect.x + rect.w, screen.x + screen.width)
@@ -146,7 +138,9 @@ function downsample(
   small.width = Math.max(1, Math.round(blocks))
   small.height = Math.max(1, Math.round((blocks * rect.h) / rect.w))
 
-  const layer = small.getContext('2d')
+  // Cette minuscule surface est relue immédiatement. Garder l'échantillon
+  // côté CPU stabilise le flou après des réductions successives en galerie.
+  const layer = small.getContext('2d', { willReadFrequently: true })
   if (!layer) return cover()
 
   layer.imageSmoothingEnabled = blocks > PIXEL_BLOCKS

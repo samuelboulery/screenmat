@@ -1,3 +1,4 @@
+/// <reference lib="dom" preserve="true" />
 /**
  * Le cœur headless : `render()` et `inspect()`. Le CLI, le serveur MCP et un
  * script de dev appellent tous les trois ces deux fonctions — aucune des trois
@@ -8,15 +9,19 @@
  * `src/lib/` ne soit chargé.
  */
 import { supportsWebp } from './dom-shim.ts'
-import { createCanvas, loadImage, type Image } from '@napi-rs/canvas'
-import { access, readFile } from 'node:fs/promises'
+import { createCanvas, type Image } from '@napi-rs/canvas'
+import { access } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { decode, decodeShots, imageBudget } from './images.ts'
+import { checkGeometry } from './bounds.ts'
+import { ImageCache } from '../src/lib/image-cache.ts'
 import { resolveStyle } from './styles-dir.ts'
 import { BASE_WIDTH, computeGeometry, renderScene, type Geometry } from '../src/lib/render.ts'
 import { screenRect, sourceRect } from '../src/lib/screen.ts'
 import { extractPalette } from '../src/lib/palette.ts'
 import { isImageSource, parsePan, parseScene, type ImageSource, type SceneSpec } from '../src/lib/spec.ts'
-import { isWallpaper, wallpaperPath, type Wallpaper } from '../src/lib/wallpapers.ts'
+import type { Stage } from '../src/types.ts'
+import { fillsCanvas, isMultiStage, STUDIO_DEVICES, isPhoto, isStage, isWallpaper, wallpaperPath, type Wallpaper } from '../src/lib/wallpapers.ts'
 import {
   DEFAULT_PLACEMENT,
   type FractionRect,
@@ -62,6 +67,9 @@ export type InspectResult = {
   source: { x: number; y: number; w: number; h: number }
   /** Hauteur de la barre de titre, même unité. 0 si elle est masquée. */
   titleBar: number
+  /** Placement de cette même source sur les autres écrans du studio. */
+  tablet?: Pick<InspectResult, 'screen' | 'source'>
+  phone?: Pick<InspectResult, 'screen' | 'source'>
   canvas: { width: number; height: number }
 }
 
@@ -75,19 +83,13 @@ function asElement(image: Image): HTMLImageElement {
   return image as unknown as HTMLImageElement
 }
 
-/** Les fonds d'écran embarqués, décodés une fois par processus : un lot ou un
- *  serveur MCP redemandent le même, et 3840 px ne se décodent pas pour rien. */
-const wallpapers = new Map<Wallpaper, Promise<Image>>()
+const wallpapers = new ImageCache<Wallpaper | Stage, Image>()
 
-function wallpaper(kind: Wallpaper): Promise<Image> {
-  const known = wallpapers.get(kind)
-  if (known) return known
-  const file = fileURLToPath(new URL(`../public/${wallpaperPath(kind, 'full')}`, import.meta.url))
-  const loading = decodeWallpaper(file)
-  wallpapers.set(kind, loading)
-  // Un échec ne reste pas en cache : le fichier peut revenir.
-  loading.catch(() => wallpapers.delete(kind))
-  return loading
+function wallpaper(kind: Wallpaper | Stage): Promise<Image> {
+  return wallpapers.load(kind, () => {
+    const file = fileURLToPath(new URL(`../public/${wallpaperPath(kind, 'full')}`, import.meta.url))
+    return isPhoto(kind) || isStage(kind) ? decode(file) : decodeWallpaper(file)
+  })
 }
 
 /** Les fonds macOS et Windows ne sont pas dans le paquet npm : ils ne sont pas
@@ -104,32 +106,22 @@ async function decodeWallpaper(file: string): Promise<Image> {
   return decode(file)
 }
 
-async function decode(source: ImageSource): Promise<Image> {
-  const where = typeof source === 'string' ? source : 'le buffer fourni'
-  let data: Uint8Array
-  try {
-    data = typeof source === 'string' ? await readFile(source) : source
-  } catch (error) {
-    throw new Error(`Impossible de lire ${where} : ${message(error)}`)
-  }
-
-  try {
-    return await loadImage(data)
-  } catch (error) {
-    throw new Error(`Impossible de décoder ${where} : ${message(error)}`)
-  }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 const isSimple = (spec: SceneSpec | SimpleSpec | unknown): spec is SimpleSpec =>
   typeof spec === 'object' && spec !== null && isImageSource((spec as SimpleSpec).input)
 
 /** Normalise les deux formes d'entrée en une scène validée. La forme courte
  *  passe par `parseScene` elle aussi : un seul validateur, pas deux. */
 async function toSpec(spec: SceneSpec | SimpleSpec | unknown): Promise<SceneSpec> {
+  if (typeof spec === 'string') {
+    try {
+      spec = JSON.parse(spec)
+    } catch {
+      throw new Error('Unreadable scene: not JSON')
+    }
+  }
+  if (isRecordLike(spec) && ('layers' in spec || ('input' in spec && 'shots' in spec))) {
+    throw new Error('Use shots[].input and shots[].layers together')
+  }
   const raw = isSimple(spec)
     ? { style: spec.style, settings: spec.settings, scale: spec.scale, shots: [{ input: spec.input, pan: spec.pan }] }
     : spec
@@ -168,9 +160,13 @@ function pickSettings(parsed: Settings, explicit: Record<string, unknown>): Part
 }
 
 async function buildScene(spec: SceneSpec): Promise<Scene> {
-  // Les décodages sont indépendants : les enchaîner faisait attendre le
-  // vingt-quatrième shot derrière les vingt-trois autres.
-  const images = await Promise.all(spec.shots.map((shot) => decode(shot.input)))
+  const { frame } = spec.settings
+  if (isMultiStage(frame) && spec.shots.length !== STUDIO_DEVICES[frame].length) {
+    const required = STUDIO_DEVICES[frame].length === 3 ? 'three shots (Mac, iPad, iPhone)' : 'two shots (main display, iPhone)'
+    throw new Error(`${frame} requires exactly ${required}`)
+  }
+  const budget = imageBudget()
+  const images = await decodeShots(spec.shots.map(shot => shot.input), budget)
 
   const shots: Shot[] = spec.shots.map((shot, index) => {
     const image = asElement(images[index]!)
@@ -189,18 +185,22 @@ async function buildScene(spec: SceneSpec): Promise<Scene> {
 
   const scene: Scene = { shots, palette, settings: spec.settings, composition: spec.composition }
 
-  if (spec.settings.background === 'image') {
+  if (isStage(spec.settings.frame)) {
+    scene.stageImage = asElement(await wallpaper(spec.settings.frame))
+  }
+  const needsBackground = !fillsCanvas(spec.settings, spec.composition.layout)
+  if (needsBackground && spec.settings.background === 'image') {
     if (!spec.background) {
       throw new Error('`background: "image"` demande un champ `background` pointant une image')
     }
-    scene.backgroundImage = asElement(await decode(spec.background))
-  } else if (isWallpaper(spec.settings.background)) {
+    scene.backgroundImage = asElement(await decode(spec.background, budget))
+  } else if (needsBackground && isWallpaper(spec.settings.background)) {
     scene.backgroundImage = asElement(await wallpaper(spec.settings.background))
   }
 
   if (spec.watermark) {
     const { path, ...mark } = spec.watermark
-    const image = await decode(path)
+    const image = await decode(path, budget)
     scene.watermark = {
       image: asElement(image),
       // `dataUrl` n'est lu que par l'app web pour repersister le filigrane ;
@@ -222,6 +222,7 @@ export async function render(input: SceneSpec | SimpleSpec | unknown): Promise<R
   const settings: Settings = { ...spec.settings, format }
 
   const scene = await buildScene({ ...spec, settings })
+  checkGeometry(scene, spec.scale)
   const canvas = createCanvas(1, 1)
   const context = canvas.getContext('2d')
   if (!context) throw new Error('Canvas 2D indisponible')
@@ -252,9 +253,10 @@ export async function inspect(
   input: ImageSource,
   settings?: Partial<Settings>,
   pan?: Partial<Pan>,
+  style?: string,
 ): Promise<InspectResult> {
-  const spec = await toSpec({ input, settings })
-  const image = await decode(input)
+  const spec = await toSpec({ input, settings, style })
+  const image = await decode(spec.shots[0]!.input)
   const geometry: Geometry = computeGeometry(
     image.naturalWidth,
     image.naturalHeight,
@@ -265,22 +267,27 @@ export async function inspect(
   )
 
   const { window } = geometry
-  // Même source que le cadre et que le floutage : le bezel d'un macbook ou d'un
-  // iphone compte, et le recalculer ici l'avait fait oublier.
-  const screen = screenRect(window, geometry, spec.settings)
-  const source = sourceRect(screen, image, parsePan(pan))
+  const position = parsePan(pan)
+  function placement(box: Geometry['window']) {
+    const area = screenRect(box, geometry, spec.settings, image, position)
+    return {
+      screen: {
+        x: (area.x - box.x) / box.width,
+        y: (area.y - box.y) / box.width,
+        w: area.width / box.width,
+        h: area.height / box.width,
+      },
+      source: sourceRect(area, image, position),
+    }
+  }
 
   return {
     imageWidth: image.naturalWidth,
     imageHeight: image.naturalHeight,
     // Origine au coin haut-gauche de la fenêtre, unité = sa largeur.
-    screen: {
-      x: (screen.x - window.x) / window.width,
-      y: (screen.y - window.y) / window.width,
-      w: screen.width / window.width,
-      h: screen.height / window.width,
-    },
-    source,
+    ...placement(window),
+    ...(geometry.windows.length === 3 && { tablet: placement(geometry.windows[1]!) }),
+    ...(isMultiStage(spec.settings.frame) && { phone: placement(geometry.windows.at(-1)!) }),
     // `geometry.titleBar` vaut pour une fenêtre à l'échelle 1 : c'est celle-ci
     // qu'on décrit, donc son propre facteur s'applique avant le rapport.
     titleBar: (geometry.titleBar * window.scale) / window.width,

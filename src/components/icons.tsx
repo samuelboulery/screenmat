@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ArrowUpDown,
   ArrowUpLeft,
   ArrowUpNarrowWide,
   ArrowUpRight,
@@ -20,6 +21,7 @@ import {
   Circle,
   Columns2,
   Copy,
+  Crop,
   Download,
   Droplet,
   Eye,
@@ -68,7 +70,7 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { AnnotationKind, FrameStyle, LayoutKind, RedactionMode, WatermarkPosition } from '../types.ts'
+import type { AnnotationKind, BASIC_FRAMES, LayoutKind, RedactionMode, WatermarkPosition } from '../types.ts'
 import type { Tool } from '../lib/tools.ts'
 
 /* Le jeu d'icônes de l'app, en un seul endroit. Rien n'importe `lucide-react`
@@ -121,7 +123,7 @@ export const MultipleIcon = Layers
 
 /* ── Réglages ───────────────────────────────────────────────────────────── */
 
-export const FRAME_ICON: Record<FrameStyle, LucideIcon> = {
+export const FRAME_ICON: Record<(typeof BASIC_FRAMES)[number], LucideIcon> = {
   browser: AppWindow,
   macbook: Laptop,
   iphone: Smartphone,
@@ -158,6 +160,8 @@ export {
   /* La pile se dit par une flèche : les deux icônes de profondeur de Lucide
      sont deux carrés qui se confondent à 16 px. */
   ArrowDown as BackwardIcon,
+  Crop as CropIcon,
+  RotateCcw as ResetCropIcon,
   ArrowLeft as BackIcon,
   ArrowRight as NextIcon,
   ArrowUpRight as NewTabIcon,
@@ -165,6 +169,7 @@ export {
   PencilLine as EditIcon,
   RotateCcw as ReplayIcon,
   ArrowUp as ForwardIcon,
+  ArrowUpDown as SwapIcon,
   ArrowDownNarrowWide as SortNewestIcon,
   ArrowUpNarrowWide as SortOldestIcon,
   Bookmark as SaveStyleIcon,

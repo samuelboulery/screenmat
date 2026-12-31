@@ -179,6 +179,21 @@ async function developer() {
   console.log('CLI, MCP, documentation et enregistrement du style')
 }
 
+async function studioRecipe() {
+  await visit('/app/?demo=gallery')
+  await click('.preferences button[aria-haspopup="dialog"]:has(canvas)')
+  const dialog = page.getByRole('dialog', { name: 'Mockups' })
+  await dialog.getByRole('radio', { name: 'Patio', exact: true }).locator('..').click()
+  await dialog.getByRole('button', { name: 'Appliquer', exact: true }).click()
+  await click('.dev-trigger')
+  const files = ['macbook-pro.png', 'ipad.png', 'iphone-pro.png']
+  assert.ok((await find('.recipe code').textContent()).includes(files.join(' ')))
+  await click('.methods button:last-child')
+  const recipe = JSON.parse(await find('.recipe code').textContent())
+  assert.deepEqual(recipe.shots.map(shot => shot.input), files)
+  console.log('Patio · une entrée par écran dans les exemples CLI et MCP')
+}
+
 async function framing() {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await visit('/fr/#how')
@@ -247,6 +262,7 @@ try {
   await album()
   await drawingTools()
   await developer()
+  await studioRecipe()
   await framing()
   await personal()
   assert.deepEqual(errors, [])

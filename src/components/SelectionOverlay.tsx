@@ -1,5 +1,5 @@
 import { bounds, isSegment, toPixels } from '../lib/annotate.ts'
-import { applyMatrix, windowMatrix, type Matrix } from '../lib/frame.ts'
+import { applyMatrix, IDENTITY, windowMatrix, type Matrix } from '../lib/frame.ts'
 import { HANDLE_CURSOR, handleAnchor, handlesFor, type Handle } from '../lib/handles.ts'
 import type { WindowBox } from '../lib/render.ts'
 import type { Annotation } from '../types.ts'
@@ -46,7 +46,8 @@ function handlePoint(annotation: Annotation, box: WindowBox, handle: Handle) {
  * anneaux et suit l'arrondi des coins, ce qu'un `outline` ne garantit pas.
  */
 export function ShotRing({ box, ratio, radius }: { box: WindowBox; ratio: number; radius: number }) {
-  const matrix: Matrix = windowMatrix(box)
+  // Le studio reste un tirage droit. Seule sa surface interne est inclinée.
+  const matrix: Matrix = box.stage ? IDENTITY : windowMatrix(box)
   const origin = applyMatrix(matrix, { x: box.x, y: box.y })
 
   return (
@@ -55,7 +56,7 @@ export function ShotRing({ box, ratio, radius }: { box: WindowBox; ratio: number
       style={{
         width: box.width * ratio,
         height: box.height * ratio,
-        borderRadius: radius * ratio,
+        borderRadius: box.stage ? 0 : radius * ratio,
         transformOrigin: '0 0',
         transform: `matrix(${matrix[0]}, ${matrix[1]}, ${matrix[2]}, ${matrix[3]}, ${origin.x * ratio}, ${origin.y * ratio})`,
         boxShadow:

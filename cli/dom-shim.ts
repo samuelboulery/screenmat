@@ -44,9 +44,8 @@ g.Path2D ??= Path2D
 g.Image ??= Image
 g.ImageData ??= ImageData
 
-/* Les calques texte et les badges utilisent les polices de l'app, embarquées
- * dans `public/fonts/`. La barre d'URL (`lib/frame.ts`) garde les polices
- * système chargées par Skia.
+/* Les calques texte, les badges et la barre d'URL utilisent les mêmes
+ * polices embarquées que l'app.
  *
  * ponytail: Skia ne lit que l'instance par défaut d'une police variable — les
  * graisses 500 à 700 sont synthétisées. Embarquer des instances statiques si

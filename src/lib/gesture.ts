@@ -1,4 +1,8 @@
-import { bounds, createAnnotation, overlaps, rectFromPoints, toFractions, type Point } from './annotate.ts'
+import { bounds, createAnnotation, overlaps, rectFromPoints, toFractions, type Rect, type Point } from './annotate.ts'
+import { surface } from './mockups/stages.ts'
+import { isMultiStage } from './wallpapers.ts'
+import { intersect } from './redact.ts'
+import { applyMatrix, invertMatrix, windowMatrix, type Matrix } from './frame.ts'
 import { draftRect, withDraft } from './draft.ts'
 import type { Handle } from './handles.ts'
 import { inWindow, type Target } from './hit.ts'
@@ -62,7 +66,7 @@ export const COPY_THRESHOLD = 4
 export function panStart(scene: Scene, geometry: Geometry, target: Target, point: Point): Drag | null {
   const shot = scene.shots.find((item) => item.id === target.shotId)
   if (!shot) return null
-  const travel = panTravel(target.box, screenRect(target.box, geometry, scene.settings), shot.image)
+  const travel = panTravel(target.box, screenRect(target.box, geometry, scene.settings, shot.image, shot.pan), shot.image)
   if (travel.x === 0 && travel.y === 0) return null
   return { mode: 'pan', shotId: shot.id, origin: shot.pan ?? DEFAULT_PAN, travel, target, from: point, to: point }
 }
@@ -77,11 +81,29 @@ export function paintDraft(scene: Scene, drag: Drag | null): Scene {
   return withDraft(scene, drag.target.shotId, createAnnotation(drag.kind, toFractions(rect, box), toolStyle(drag.kind)))
 }
 
+/** Enveloppe des quatre coins projetés. Les deux demi-axes du rectangle
+ *  contribuent à chaque dimension, même après un quart de tour. */
+function projected(rect: Rect, matrix: Matrix): Rect {
+  const { x, y, w, h } = rect
+  const center = applyMatrix(matrix, { x: x + w / 2, y: y + h / 2 })
+  const width = Math.abs(matrix[0] * w) + Math.abs(matrix[2] * h)
+  const height = Math.abs(matrix[1] * w) + Math.abs(matrix[3] * h)
+  return { x: center.x - width / 2, y: center.y - height / 2, w: width, h: height }
+}
+
 /** Les calques qu'effleure un rectangle de sélection tracé de `from` à `to`.
  *  Masqués et verrouillés n'en font pas partie. */
 export function marqueeCatch(layers: readonly LayerNode[], box: WindowBox, from: Point, to: Point): string[] {
-  const area = rectFromPoints(inWindow(box, from), inWindow(box, to))
+  // Axes séparateurs : ceux de la sélection, puis ceux du calque.
+  const matrix = windowMatrix(box)
+  const area = rectFromPoints(from, to)
+  const local = projected(area, invertMatrix(matrix))
+  const glass = box.stage && isMultiStage(box.stage) ? surface(box, box.stage) : null
   return flatten(layers, { skipHidden: true, skipLocked: true })
-    .filter((annotation) => overlaps(bounds(annotation, box), area))
+    .filter((annotation) => {
+      const raw = bounds(annotation, box)
+      const rect = glass && annotation.kind === 'redaction' ? intersect(raw, glass) : raw
+      return rect && overlaps(rect, local) && overlaps(projected(rect, matrix), area)
+    })
     .map((annotation) => annotation.id)
 }

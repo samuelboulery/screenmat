@@ -1,5 +1,6 @@
 import { rectFromPoints, type Point } from './annotate.ts'
 import { m } from './i18n/index.ts'
+import { fillsCanvas, isStage } from './wallpapers.ts'
 import { flatten } from './tree.ts'
 import type { Scene } from '../types.ts'
 
@@ -15,10 +16,11 @@ import type { Scene } from '../types.ts'
 export function describeScene(scene: Scene): string {
   const layers = scene.shots.reduce((total, shot) => total + flatten(shot.layers).length, 0)
   const text = m.messages.describe
+  const { frame } = scene.settings
   const parts = [
     text.shots(scene.shots.length),
-    scene.settings.frame === 'none' ? text.noFrame : text.frame(scene.settings.frame),
-    text.background(scene.settings.background),
+    frame === 'none' ? text.noFrame : text.frame(isStage(frame) ? m.inspector.mockup.stages[frame] : frame),
+    ...(fillsCanvas(scene.settings, scene.composition.layout) ? [] : [text.background(scene.settings.background)]),
     ...(layers > 0 ? [text.layers(layers)] : []),
   ]
   return text.preview(parts.join(', '))

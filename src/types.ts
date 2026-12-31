@@ -7,9 +7,33 @@ export type Ratio = '4:3' | '1:1' | '16:9' | '9:16' | 'auto'
 export type Format = 'png' | 'webp'
 
 /** Style de fenêtre dessiné autour du screenshot. */
-export type FrameStyle = 'browser' | 'macbook' | 'iphone' | 'none'
+export const BASIC_FRAMES = ['none', 'browser', 'macbook', 'iphone'] as const
+export const PHONES = ['iphone-pro', 'pixel', 'iphone-se'] as const
+export const MOCKUPS = ['macbook-pro', 'studio', 'ipad', ...PHONES, 'print', 'poster', 'gallery'] as const
+export const DUOS = ['duet', 'tandem'] as const
+export const TRIOS = ['patio', 'canopy', 'signal'] as const
+export type MultiStage = (typeof DUOS)[number] | (typeof TRIOS)[number]
+export type StudioSources = Partial<Record<'duo' | 'trio', readonly string[]>>
+export const STAGES = [
+  ...TRIOS, ...DUOS,
+  'arcade', 'nocturne', 'console',
+  'rift', 'prism', 'podium', 'atelier', 'steps',
+  'parvis', 'veil', 'portico', 'folio', 'cards', 'vinyl',
+] as const
+export type Stage = (typeof STAGES)[number]
+export const FRAME_STYLES = [...BASIC_FRAMES, ...MOCKUPS, ...STAGES] as const
+export const MOCKUP_FITS = ['cover', 'contain'] as const
+export const ORIENTATIONS = ['auto', 'portrait', 'landscape'] as const
+export const LIGHTS = ['neutral', 'sun', 'blinds', 'neon'] as const
+export const BASE_FINISHES = ['silver', 'graphite', 'gold'] as const
+export const FINISHES = [...BASE_FINISHES, 'cobalt', 'sage', 'orange', 'lilac'] as const
 
-/** Quatre séries — tirée de la capture, fonds d'écran macOS et Windows, tramée — plus
+export type Mockup = (typeof MOCKUPS)[number]
+export type Phone = (typeof PHONES)[number]
+export type FrameStyle = (typeof FRAME_STYLES)[number]
+export type Finish = (typeof FINISHES)[number]
+
+/** Fonds générés, photos et fonds d’écran, plus
  *  l'image perso, fournie dans la `Scene`. La série se déduit du type (`SERIES`,
  *  `lib/series.ts`). */
 export type BackgroundKind =
@@ -101,17 +125,24 @@ export type Settings = {
    *  identique — mesuré à l'échelle 3, 11,5 Mo contre 1,5 Mo. */
   format: Format
   frame: FrameStyle
+  /** Métal des maquettes d’appareils. */
+  finish: Finish
+  /** Remplir la dalle par recadrage ou loger l’image entière sous l’encoche. */
+  mockupFit: (typeof MOCKUP_FITS)[number]
+  orientation: (typeof ORIENTATIONS)[number]
   /** Cadres `macbook` et `iphone` : l'écran garde le ratio de l'appareil
    *  (16:10, 19,5:9 — couché si le screenshot est paysage) au lieu de suivre
    *  celui du screenshot, qui est alors rogné. */
   deviceRatio: boolean
   /** Cadres `browser` et `none` : ratio de l'écran. `auto` ⇒ celui du screenshot. */
   screenRatio: ScreenRatio
-  /** Bord qui porte l'île d'un `iphone` couché. Sans effet debout, et sans
-   *  effet sur la géométrie : l'île se dessine par-dessus l'écran. */
+  /** Bord supérieur du téléphone en paysage. Ne déplace pas l’image. */
   islandSide: IslandSide
   background: BackgroundKind
-  /** Rotation autour de l'axe Y, en degrés. Simulée par matrice (voir `depth.ts`). */
+  /** Pose des maquettes en degrés. Les cadres simples ne lisent que Y. */
+  rotateX: number
+  rotateZ: number
+  lighting: (typeof LIGHTS)[number]
   rotateY: number
   /** Intensité de l'ombre portée, multiplicateur de `SHADOW_ALPHA`. */
   shadow: number
@@ -212,18 +243,16 @@ export type LayerNode = Annotation | LayerGroup
 /** Retouche manuelle d'une fenêtre, appliquée par-dessus la disposition. Les
  *  décalages sont en largeurs de fenêtre — le repère de `layoutOffsets` — et
  *  `scale` multiplie la largeur commune que la composition a calculée. */
-export type Placement = {
-  scale: number
-  dx: number
-  dy: number
-}
+export type Placement = { scale: number; dx: number; dy: number }
 
 export const DEFAULT_PLACEMENT: Placement = { scale: 1, dx: 0, dy: 0 }
 
 /** Position du screenshot dans un écran plus petit que lui, à la manière
  *  d'`object-position` : par axe, la part du débord rognée avant. 0 montre le
  *  début de l'image, 1 la fin, 0,5 le milieu. Sans effet sur un axe qui tient. */
-export type Pan = { x: number; y: number }
+/** Le zoom et le mode de cadrage individuel ne concernent que les mockups. */
+export type Pan = { x: number; y: number; zoom?: number; fit?: Settings['mockupFit'] }
+export const MAX_ZOOM = 3
 
 export const DEFAULT_PAN: Pan = { x: 0.5, y: 0.5 }
 
@@ -232,8 +261,7 @@ export type Shot = {
   name: string
   image: HTMLImageElement
   palette: Palette
-  /** Pile de calques, du fond vers l'avant. `flatten` (`lib/tree.ts`) en tire
-   *  la liste plate que le rendu et le hit-test consomment. */
+  /** Pile de calques, du fond vers l'avant. */
   layers: LayerNode[]
   /** Retouche manuelle de cette fenêtre. Absent ⇒ `DEFAULT_PLACEMENT`. */
   placement?: Placement
@@ -242,6 +270,8 @@ export type Shot = {
 }
 
 export type Composition = {
+  /** Affectations locales par groupe de studios, hors du style. */
+  screens?: StudioSources
   layout: LayoutKind
   /** Écartement entre fenêtres, en fraction de la largeur de la fenêtre. */
   spread: number
@@ -251,8 +281,7 @@ export type Composition = {
   elevation: number
   /** Colonnes de la grille `side`. 0 ⇒ choisies pour le ratio du canvas. */
   columns: number
-  /** Décalage vertical de la composition entière, en largeurs de fenêtre.
-   *  Contredit le centrage automatique sans le débrancher. */
+  /** Décalage vertical de la composition entière, en largeurs de fenêtre. */
   offsetY: number
 }
 
@@ -270,7 +299,6 @@ export type Watermark = {
 export type Style = {
   id: string
   name: string
-  /** Les couleurs figées vivent dans `settings.palette`, avec le reste. */
   settings: Settings
   watermark?: Watermark
 }
@@ -278,13 +306,14 @@ export type Style = {
 /** Ce que `renderScene` a besoin de connaître. Les images y sont déjà décodées :
  *  le moteur de rendu est synchrone, c'est l'appelant qui charge. */
 export type Scene = {
-  /** Au moins un shot. `composition.layout === 'single'` n'en dessine qu'un. */
+  /** Un studio à plusieurs écrans lit les shots dans l'ordre des appareils. */
   shots: Shot[]
   palette: Palette
   settings: Settings
   composition: Composition
   /** Image de fond décodée, requise si `settings.background === 'image'`. */
   backgroundImage?: HTMLImageElement
+  stageImage?: HTMLImageElement
   watermark?: { image: HTMLImageElement; mark: Watermark }
   /** Saisie de texte en cours : le caret est dessiné par le moteur, seule façon
    *  qu'il tombe au bon pixel quelle que soit l'échelle et la rotation. `blink`
@@ -313,11 +342,12 @@ export type HistoryEntry = {
   ratio: Ratio
   scale: number
   bytes: number
+  storedBytes?: number
   settings: Settings
   styleId?: string
-  /** Vignette (dataURL, petite) — chargée avec la liste. */
   thumbnail: string
-  /** Rendu final et screenshot source — chargés à la demande. */
+  /** Sources supplémentaires et calques, chargés à la demande avec le rendu. */
+  studio?: { composition?: Composition; others: Blob[]; shots: Pick<Shot, 'name' | 'layers' | 'pan' | 'placement'>[] }
   blob: Blob
   source: Blob
 }
@@ -346,11 +376,17 @@ export const DEFAULT_SETTINGS: Settings = {
   // navigateur : tout screenshot ne vient pas du web, et le cadre `browser`
   // reste à un clic.
   frame: 'none',
+  finish: 'silver',
+  mockupFit: 'cover',
+  orientation: 'auto',
   deviceRatio: false,
   screenRatio: 'auto',
   islandSide: 'left',
   background: 'mesh',
+  rotateX: 0,
   rotateY: 0,
+  rotateZ: 0,
+  lighting: 'neutral',
   shadow: 1,
 }
 

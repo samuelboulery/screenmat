@@ -84,6 +84,6 @@ export async function resolveStyle(nameOrPath: string): Promise<Style> {
  */
 export async function assertStyleName(name: string): Promise<void> {
   const names = (await listStyles()).map((entry) => entry.name)
-  if (names.includes(name)) return
+  if (!/[/\\]|\.json$/i.test(name) && names.includes(name)) return
   throw new Error(`Style « ${name} » inconnu — passer un nom listé par screenmat_list_styles : ${names.join(', ') || 'aucun'}`)
 }

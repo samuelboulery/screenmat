@@ -95,6 +95,17 @@ describe('undo / redo', () => {
 })
 
 describe('signature', () => {
+  it('sépare le choix du studio et les affectations des réglages continus', () => {
+    const settings = { ...DEFAULT_SETTINGS, frame: 'patio' as const }
+    const start = snapshot({ settings })
+    const edit = snapshot({ settings: { ...settings, padding: .07 } })
+    const studio = snapshot({ settings: { ...settings, frame: 'canopy' } })
+    const slots = snapshot({ settings, composition: { ...DEFAULT_COMPOSITION, screens: { trio: ['c', 'a', 'b'] } } })
+    expect(signature(edit)).toBe(signature(start))
+    expect(signature(studio)).not.toBe(signature(start))
+    expect(signature(slots)).not.toBe(signature(start))
+  })
+
   it('change quand un calque apparaît, pas quand il est réglé', () => {
     const layer = createAnnotation('box', { x: 0, y: 0, w: 0.2, h: 0.2 })
     const withLayer = snapshot({ shots: [shot('a', [layer])] })

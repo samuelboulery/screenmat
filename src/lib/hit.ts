@@ -4,6 +4,10 @@
  *  pas. */
 import { hitTest, type Point } from './annotate.ts'
 import { applyMatrix, invertMatrix, windowMatrix } from './frame.ts'
+import { BASE_HEIGHT, deckEdge, DEPTH, keyboardOffset, project } from './mockups/projection.ts'
+import { isMultiStage } from './wallpapers.ts'
+import { surface } from './mockups/stages.ts'
+import { aperture, isMockup, UNIT } from './mockups/geometry.ts'
 import { flatten } from './tree.ts'
 import type { Geometry, WindowBox } from './render.ts'
 import type { Annotation, Scene } from '../types.ts'
@@ -25,13 +29,48 @@ function shotAt(scene: Scene, geometry: Geometry, index: number) {
   return scene.shots[geometry.windows[index]?.shot ?? 0] ?? null
 }
 
-function contains(box: WindowBox, local: Point): boolean {
+function onKeyboard(box: WindowBox, point: Point) {
+  if (!box.pose) return false
+  const { dx, dy } = project({ ...box.pose, rotateY: box.rotateY })
+  const depth = DEPTH['macbook-pro']
+  const k = box.width / UNIT
+  const deck = keyboardOffset(dx * depth, dy * depth, box.height / k, box.pose.opening)
+  const y = (point.y - box.y - box.height) / k + BASE_HEIGHT
+  if (y < 0 || y > deck.y + deck.rim * deck.scale) return false
+  // À cette hauteur, la tranche s'étend du bord supérieur à son congé.
+  const top = Math.min(1, y / deck.y)
+  const bottom = Math.max(0, (y - BASE_HEIGHT) / (deck.y + deck.rim * deck.scale - BASE_HEIGHT))
+  const left = deckEdge(deck, -1), right = deckEdge(deck, 1)
+  const x = (point.x - box.x) / k
+  return x >= Math.min(left * top, left * bottom) && x <= UNIT + Math.max(right * top, right * bottom)
+}
+
+function contains(box: Pick<WindowBox, 'x' | 'y' | 'width' | 'height'>, local: Point): boolean {
   return (
     local.x >= box.x &&
     local.x <= box.x + box.width &&
     local.y >= box.y &&
     local.y <= box.y + box.height
   )
+}
+
+/** Dans la galerie, seule une vitre (ou le papier) est interactive.
+ *  Le décor et le clavier ne désignent jamais une capture par défaut. */
+export function screenBoxAt(scene: Scene, geometry: Geometry, point: Point): WindowBox | null {
+  const { frame } = scene.settings
+  for (let i = geometry.windows.length - 1; i >= 0; i--) {
+    const box = geometry.windows[i]
+    const area = box.stage ? surface(box, box.stage) : isMockup(frame) ? aperture(frame, box) : null
+    if (!area || !contains(area, inWindow(box, point))) continue
+    return box
+  }
+  return null
+}
+
+export function screenAt(scene: Scene, geometry: Geometry, point: Point): Target | null {
+  const box = screenBoxAt(scene, geometry, point)
+  const shot = box && scene.shots[box.shot]
+  return box && shot ? { shotId: shot.id, box } : null
 }
 
 /**
@@ -49,7 +88,13 @@ export function windowAt(
 
   for (let index = geometry.windows.length - 1; index >= 0; index -= 1) {
     const box = geometry.windows[index]
-    if (contains(box, inWindow(box, point))) {
+    const local = inWindow(box, point)
+    if (box.stage && isMultiStage(box.stage)) {
+      if (!contains(surface(box, box.stage), local)) continue
+      const shot = shotAt(scene, geometry, index)
+      return shot ? { shotId: shot.id, box } : null
+    }
+    if (contains(box, box.stage ? point : local) || (scene.settings.frame === 'macbook-pro' && onKeyboard(box, local))) {
       const shot = shotAt(scene, geometry, index)
       if (shot) return { shotId: shot.id, box }
     }
@@ -79,7 +124,12 @@ export function layerAt(
     const shot = shotAt(scene, geometry, index)
     if (!shot) continue
     const reachable = flatten(shot.layers, { skipHidden: true, skipLocked: true })
-    const hit = hitTest(reachable, inWindow(box, point), box)
+    const local = inWindow(box, point)
+    // Seuls les masques sont découpés par la vitre. Une flèche ou un texte
+    // peuvent en sortir, mais le masque rogné ne doit pas viser l'autre écran.
+    const outside = box.stage && isMultiStage(box.stage) && !contains(surface(box, box.stage), local)
+    const visible = outside ? reachable.filter(layer => layer.kind !== 'redaction') : reachable
+    const hit = hitTest(visible, local, box)
     if (hit) return { annotation: hit, target: { shotId: shot.id, box } }
   }
   return null

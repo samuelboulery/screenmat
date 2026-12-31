@@ -20,6 +20,19 @@ For a series of screenshots, pick a frame and let Screenmat build a background f
 
 [Try this example in the editor](https://screenmat.vercel.app/app/?demo=notes)
 
+## Device mockups and print
+
+Choose from nine mockups, six backdrops and nineteen 3D studios. Drop a screenshot onto a display in the gallery, drag between displays to swap them, or add an image to an empty slot. Adjust each crop and zoom before applying the scene.
+
+The package includes the original studio renders, backdrops, fonts and [offline reference](public/docs/overview.md). To reproduce a three-screen layout with the CLI, pass the MacBook Pro, iPad and iPhone screenshots in that order.
+
+```sh
+pnpm add -D screenmat
+pnpm exec screenmat desktop.png tablet.png phone.png --frame patio --out trio.webp
+```
+
+For independent crops or masks, save the [studio example](public/docs/scene.md#3d-studios) as `scene.json` and run `pnpm exec screenmat --spec scene.json`. The same scene works with `render()` from `screenmat/node` and the `screenmat_render` MCP tool.
+
 ## Run locally
 
 You'll need **Node.js 24+** and **pnpm 10**.

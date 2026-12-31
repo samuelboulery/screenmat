@@ -9,8 +9,9 @@
  */
 import { parseArgs } from 'node:util'
 import { basename, extname, join } from 'node:path'
-import { readFile, writeFile } from 'node:fs/promises'
-import { STYLES_DIR, listStyles } from './styles-dir.ts'
+import { specInputs, writeOutput } from './output.ts'
+import { readFile } from 'node:fs/promises'
+import { STYLES_DIR, listStyles, resolveStyle } from './styles-dir.ts'
 import { isCanvasMissing } from './canvas-missing.ts'
 import {
   addressText,
@@ -23,9 +24,10 @@ import {
 } from './capture.ts'
 import type { RenderResult } from './api.ts'
 import { SCREEN_RATIOS } from '../src/lib/screen.ts'
+import { isMultiStage, STUDIO_DEVICES } from '../src/lib/wallpapers.ts'
 import { SERIES } from '../src/lib/series.ts'
 import { panFromText } from '../src/lib/spec.ts'
-import type { Pan, Settings } from '../src/types.ts'
+import { FRAME_STYLES, BASIC_FRAMES, FINISHES, LIGHTS, MOCKUPS, STAGES, MOCKUP_FITS, ORIENTATIONS, type Pan, type Settings } from '../src/types.ts'
 
 /** `api.ts` tire `@napi-rs/canvas`, dont le chargement de l'addon natif coûte
  *  une centaine de millisecondes. `--help` et `styles` n'en ont pas besoin :
@@ -46,6 +48,8 @@ const OPTIONS = {
   scale: { type: 'string' },
   format: { type: 'string' },
   frame: { type: 'string' },
+  finish: { type: 'string' },
+  'mockup-fit': { type: 'string' },
   background: { type: 'string' },
   ratio: { type: 'string' },
   theme: { type: 'string' },
@@ -55,7 +59,11 @@ const OPTIONS = {
   seed: { type: 'string' },
   shadow: { type: 'string' },
   grain: { type: 'string' },
+  orientation: { type: 'string' },
+  lighting: { type: 'string' },
+  'rotate-x': { type: 'string' },
   'rotate-y': { type: 'string' },
+  'rotate-z': { type: 'string' },
   'no-title-bar': { type: 'boolean' },
   'device-ratio': { type: 'boolean' },
   'screen-ratio': { type: 'string' },
@@ -80,6 +88,8 @@ function wrap(items: readonly string[], per: number, indent: string): string {
 const HELP = `screenmat — un screenshot brut, un visuel prêt à partager.
 
   screenmat <image|url…> [options] rendu direct, une URL est d'abord capturée
+  screenmat <grand> <iPhone> --frame duet|tandem  deux écrans dans un studio
+  screenmat <Mac> <iPad> <iPhone> --frame patio|canopy|signal  trois écrans
   screenmat --spec scene.json      scène complète, annotations comprises
   screenmat inspect <image>        dimensions et repère des calques
   screenmat styles                 styles disponibles
@@ -90,8 +100,15 @@ Options
       --style <nom|path> style enregistré, appliqué sous les autres options
       --scale 1|2|3      échelle d'export (défaut : 2)
       --format png|webp
-      --frame browser|macbook|iphone|none
+      --frame ${BASIC_FRAMES.join('|')}
+              ${MOCKUPS.join('|')}
+              ${STAGES.join('|')}  studios 3D
+      --finish ${FINISHES.join('|')}    métal de l'appareil
+      --mockup-fit ${MOCKUP_FITS.join('|')}     remplir ou garder la capture entière
+      --orientation ${ORIENTATIONS.join('|')}    téléphone ou tablette
+      --lighting ${LIGHTS.join('|')}
       --background ${SERIES.screenshot.join('|')}       depuis la capture
+                   ${SERIES.photo.join('|')}       décors photo
                    tramés :
 ${wrap(SERIES.dither, 4, '                     ')}
                    vrais fonds d'écran macOS :
@@ -103,13 +120,15 @@ ${wrap(SERIES.windows, 3, '                     ')}
       --theme auto|light|dark
       --url <texte>      texte de la barre d'adresse
       --padding <n> --radius <n> --seed <n> --shadow <n> --grain <n>
-      --rotate-y <deg>   inclinaison de la fenêtre (-24 à 24)
+      --rotate-x=<deg>   mobile (-55 à 55), portable (-40 à 0)
+      --rotate-z=<deg>   mobile (-180 à 180), tirage (-18 à 18)
+      --rotate-y=<deg>   cadre classique ou mobile (±24), portable (±22)
       --no-title-bar
       --device-ratio     macbook, iphone : l'écran garde le ratio de l'appareil
       --screen-ratio ${SCREEN_RATIOS.join('|')}
                          browser, none : ratio de l'écran
       --island-side left|right
-                         iphone couché : bord qui porte l'île (défaut : left)
+                         téléphone couché : côté caméra (défaut : left)
       --pan <x,y>        part visible d'un screenshot rogné, 0 à 1 par axe
                          (défaut : 0.5,0.5)
       --json             résultat machine sur stdout
@@ -140,8 +159,10 @@ function settingsFromFlags(flags: Flags): Partial<Settings> {
   const asNumber = (value: string | boolean | undefined) =>
     typeof value === 'string' ? Number(value) : undefined
 
-  put('format', flags.format)
-  put('frame', flags.frame)
+  put('format', choice(flags, 'format', ['png', 'webp']))
+  put('frame', choice(flags, 'frame', FRAME_STYLES))
+  put('finish', choice(flags, 'finish', FINISHES))
+  put('mockupFit', choice(flags, 'mockup-fit', MOCKUP_FITS))
   put('background', flags.background)
   put('ratio', flags.ratio)
   put('theme', flags.theme)
@@ -151,22 +172,26 @@ function settingsFromFlags(flags: Flags): Partial<Settings> {
   put('seed', asNumber(flags.seed))
   put('shadow', asNumber(flags.shadow))
   put('grain', asNumber(flags.grain))
+  put('lighting', choice(flags, 'lighting', LIGHTS))
+  put('orientation', choice(flags, 'orientation', ORIENTATIONS))
+  put('rotateX', asNumber(flags['rotate-x']))
+  put('rotateZ', asNumber(flags['rotate-z']))
   put('rotateY', asNumber(flags['rotate-y']))
   if (flags['no-title-bar']) settings.titleBar = false
   if (flags['device-ratio']) settings.deviceRatio = true
-  const ratio = flags['screen-ratio']
-  // Un ratio inconnu retomberait sur `auto` sans un mot : autre cadrage, même code de sortie.
-  if (typeof ratio === 'string' && !(SCREEN_RATIOS as readonly string[]).includes(ratio)) {
-    throw new Error(`\`--screen-ratio\` attend ${SCREEN_RATIOS.join(', ')} — reçu « ${ratio} »`)
-  }
-  put('screenRatio', ratio)
-  const side = flags['island-side']
-  if (typeof side === 'string' && side !== 'left' && side !== 'right') {
-    throw new Error(`\`--island-side\` attend left ou right — reçu « ${side} »`)
-  }
-  put('islandSide', side)
+  put('screenRatio', choice(flags, 'screen-ratio', SCREEN_RATIOS))
+  put('islandSide', choice(flags, 'island-side', ['left', 'right'], ' ou '))
 
   return settings as Partial<Settings>
+}
+
+// Un repli silencieux ici changerait le cadrage sans changer le code de sortie.
+function choice(flags: Flags, name: keyof Flags, choices: readonly string[], separator = ', ') {
+  const value = flags[name]
+  if (typeof value === 'string' && !choices.includes(value)) {
+    throw new Error(`\`--${name}\` attend ${choices.join(separator)} — reçu « ${value} »`)
+  }
+  return value
 }
 
 /** `--pan x,y`. */
@@ -201,12 +226,12 @@ async function runSpec(specPath: string, flags: Flags): Promise<void> {
     ...(typeof flags.scale === 'string' ? { scale: Number(flags.scale) } : {}),
   })
 
-  const first = (spec.shots as { input?: string }[] | undefined)?.[0]?.input ?? 'scene'
-  await emit(result, outputPath(first, flags, result.format), Boolean(flags.json))
+  const inputs = specInputs(spec)
+  await emit(result, outputPath(inputs[0] ?? 'scene', flags, result.format), Boolean(flags.json), inputs)
 }
 
-async function emit(result: RenderResult, output: string, json: boolean): Promise<void> {
-  await writeFile(output, result.buffer)
+async function emit(result: RenderResult, output: string, json: boolean, inputs: string[]): Promise<void> {
+  await writeOutput(output, result, inputs)
   report(json, {
     output,
     width: result.width,
@@ -246,10 +271,11 @@ async function main(): Promise<void> {
   }
 
   if (command === 'inspect') {
-    const target = rest[0]
+    const target = rest[0]?.trim()
     if (!target) throw new Error('`inspect` attend le chemin d’une image')
     const { inspect } = await engine()
-    report(json, { ...(await inspect(target, settingsFromFlags(flags), panFromFlags(flags))), input: target })
+    const style = typeof flags.style === 'string' ? flags.style : undefined
+    report(json, { ...(await inspect(target, settingsFromFlags(flags), panFromFlags(flags), style)), input: target })
     return
   }
 
@@ -258,17 +284,33 @@ async function main(): Promise<void> {
     return
   }
 
+  await renderInputs(positionals.map(input => input.trim()), flags, options)
+}
+
+function checkBatch(inputs: string[], flags: Flags) {
+  if (flags.out) throw new Error('Use --out-dir for a batch of separate images')
+  const names = inputs.map(input => isUrl(input) ? captureName(captureTarget(input)) : input)
+  const outputs = names.map(name => outputPath(name, flags, 'webp').toLowerCase())
+  if (new Set(outputs).size !== outputs.length) throw new Error('Duplicate output names in batch')
+}
+
+async function renderInputs(inputs: string[], flags: Flags, options: CaptureOptions) {
   const { render } = await engine()
-  for (const input of positionals) {
-    const shot = await source(input, flags, options)
-    const result = await render({
-      input: shot.input,
-      settings: shot.settings,
-      pan: panFromFlags(flags),
-      ...(typeof flags.style === 'string' ? { style: flags.style } : {}),
-      ...(typeof flags.scale === 'string' ? { scale: Number(flags.scale) } : {}),
-    })
-    await emit(result, outputPath(shot.name, flags, result.format), json)
+  const style = typeof flags.style === 'string' ? flags.style : undefined
+  const frame = settingsFromFlags(flags).frame ?? (style ? (await resolveStyle(style)).settings.frame : '')
+  const devices = isMultiStage(frame) ? STUDIO_DEVICES[frame] : null
+  if (devices && inputs.length !== devices.length) {
+    throw new Error(`${frame} attend ${devices.length} images (${devices.join(', ')})`)
+  }
+  if (!devices && inputs.length > 1) checkBatch(inputs, flags)
+  const pan = panFromFlags(flags)
+  const scale = typeof flags.scale === 'string' ? Number(flags.scale) : undefined
+  for (const group of devices ? [inputs] : inputs.map(input => [input])) {
+    const captures = await Promise.all(group.map(input => source(input, flags, options)))
+    const { name, settings } = captures[0]!
+    const shots = captures.map(({ input }) => ({ input, pan }))
+    const result = await render({ shots, settings, style, scale })
+    await emit(result, outputPath(name, flags, result.format), Boolean(flags.json), inputs.filter(item => !isUrl(item)))
   }
 }
 

@@ -15,7 +15,7 @@ function layout(image: Image, patch: Partial<Settings>, scale = 1) {
   const settings = { ...DEFAULT_SETTINGS, ...patch }
   const geometry = computeGeometry(image.naturalWidth, image.naturalHeight, settings, scale)
   const box = geometry.window
-  return { settings, geometry, box, screen: screenRect(box, geometry, settings) }
+  return { settings, geometry, box, screen: screenRect(box, geometry, settings, image) }
 }
 
 const ratio = (rect: { width: number; height: number }) => rect.height / rect.width

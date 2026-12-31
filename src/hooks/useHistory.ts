@@ -18,6 +18,7 @@ import type { Composition, Settings } from '../types.ts'
 const COALESCE_MS = 400
 
 export type HistoryState = {
+  accept: (snapshot: Snapshot) => void
   canUndo: boolean
   canRedo: boolean
   undo: () => void
@@ -32,7 +33,7 @@ export type HistoryState = {
  * ponytail: pile en mémoire, perdue au rechargement — la persister dans
  * IndexedDB si le besoin apparaît (le store existe déjà, `lib/store.ts`).
  */
-export function useHistory(current: Snapshot, apply: (snapshot: Snapshot) => void): HistoryState {
+export function useHistory(current: Snapshot, apply: (snapshot: Snapshot, activeId?: string) => void): HistoryState {
   const [history, setHistory] = useState<History>(() => initHistory(current))
 
   /** Vrai le temps qu'un undo/redo se propage : on ne réempile pas son effet. */
@@ -59,21 +60,26 @@ export function useHistory(current: Snapshot, apply: (snapshot: Snapshot) => voi
   }, [current])
 
   const step = useCallback(
-    (move: (state: History) => History) => {
+    (move: (state: History) => History, undoing = false) => {
       const next = move(history)
       if (next === history) return
       applying.current = true
-      lastCommit.current = 0
-      apply(next.present)
+      lastCommit.current = -Infinity
+      // Changer le focus uniquement en traversant la validation de la galerie.
+      apply(next.present, undoing ? history.present.gallery?.from : next.present.gallery?.to)
       setHistory(next)
     },
     [history, apply],
   )
 
+  // Une validation est une entrée entière, même entre deux coups de curseur.
+  const accept = (snapshot: Snapshot) => step(state => commit(state, snapshot, false))
+
   return {
+    accept,
     canUndo: canUndo(history),
     canRedo: canRedo(history),
-    undo: useCallback(() => step(undoHistory), [step]),
+    undo: useCallback(() => step(undoHistory, true), [step]),
     redo: useCallback(() => step(redoHistory), [step]),
   }
 }
@@ -92,14 +98,15 @@ export function useDocumentHistory(
     [shots.shots, settings, composition, shots.selection],
   )
 
-  const { restore } = shots
+  const { restore, activate } = shots
   const apply = useCallback(
-    (snapshot: Snapshot) => {
+    (snapshot: Snapshot, activeId?: string) => {
       restore(snapshot.shots, snapshot.members)
+      if (activeId) activate(activeId)
       setSettings(snapshot.settings)
       setComposition(snapshot.composition)
     },
-    [restore, setSettings, setComposition],
+    [restore, activate, setSettings, setComposition],
   )
 
   return useHistory(document, apply)

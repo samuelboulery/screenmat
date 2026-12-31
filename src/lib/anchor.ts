@@ -1,9 +1,11 @@
+import { studioSlots } from './mockups/slots.ts'
+import { isMultiStage } from './wallpapers.ts'
 import { scaleLayer } from './handles.ts'
 import { computeGeometry } from './render.ts'
-import { screenRect, sourceRect } from './screen.ts'
+import { screenRect, sourceRect, type ImageSize } from './screen.ts'
 import { mapAnnotations } from './tree.ts'
 import type { Point } from './annotate.ts'
-import { DEFAULT_PAN, type FractionRect, type LayerNode, type Pan, type Settings, type Shot } from '../types.ts'
+import { DEFAULT_PAN, type FractionRect, type LayerNode, type MultiStage, type StudioSources, type Pan, type Settings, type Shot } from '../types.ts'
 
 /* Les calques vivent dans le repère de leur fenêtre, pas dans celui de l'image.
    Quand le screenshot bouge dans sa fenêtre — il glisse dans son écran, le
@@ -11,18 +13,16 @@ import { DEFAULT_PAN, type FractionRect, type LayerNode, type Pan, type Settings
    floutage découvre ce qu'il masquait, y compris sur les images d'un lot qu'on
    n'a pas sous les yeux. */
 
-type ImageSize = { naturalWidth: number; naturalHeight: number }
-
 /**
  * Le rectangle qu'occuperait l'image **entière** dans sa fenêtre, en fractions
  * de la largeur de celle-ci — il déborde de l'écran quand l'image est rognée.
  * `lead` est l'image qui donne son rapport à la fenêtre : la première de la
  * composition, ou l'image elle-même quand elle est rendue seule.
  */
-export function imageRect(lead: ImageSize, image: ImageSize, settings: Settings, pan?: Pan): FractionRect {
+export function imageRect(lead: ImageSize, image: ImageSize, settings: Settings, pan?: Pan, slot = 0): FractionRect {
   const geometry = computeGeometry(lead.naturalWidth, lead.naturalHeight, settings)
-  const box = geometry.window
-  const screen = screenRect(box, geometry, settings)
+  const box = geometry.windows[slot] ?? geometry.window
+  const screen = screenRect(box, geometry, settings, image, pan)
   const source = sourceRect(screen, image, pan)
   const k = screen.width / source.w
 
@@ -48,6 +48,12 @@ export function pickMembers(shots: readonly Shot[], members: readonly string[]):
   return picked.length > 0 ? picked : shots.slice(0, 1)
 }
 
+/** Chaque famille retient ses affectations. Les écrans libres reçoivent
+ *  les imports restants dans l'ordre, indépendamment de la sélection. */
+export function studioShots(shots: readonly Shot[], frame: MultiStage, screens?: StudioSources): Shot[] {
+  return studioSlots(shots, frame, screens).filter(shot => shot !== undefined)
+}
+
 /** La liste après le déplacement d'un élément ; la même si rien ne bouge. */
 export function moved<T>(items: T[], from: number, to: number): T[] {
   if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return items
@@ -68,13 +74,35 @@ export function toggled(members: readonly string[], id: string): readonly string
  * réglages, et la composition — ses membres (`null` en mode séparé) et l'ordre
  * des images, puisque la première donne son rapport aux autres.
  */
-export type View = { settings: Settings; order: readonly Shot[]; members: readonly string[] | null }
+export type View = {
+  settings: Settings
+  order: readonly Shot[]
+  members: readonly string[] | null
+  screens?: StudioSources
+}
+
+/** Même sélection pour le document et pour un essai dans la galerie. */
+export function shotsForView(view: View, active: Shot | null): Shot[] {
+  const { order, members, screens, settings: { frame } } = view
+  if (isMultiStage(frame)) return studioShots(order, frame, screens)
+  if (members) return pickMembers(order, members)
+  return active ? [active] : []
+}
 
 /** L'image qui donne son rapport à la fenêtre de `shot`. */
 function leadOf(view: View, shot: Shot): ImageSize {
   if (!view.members) return shot.image
   const composed = pickMembers(view.order, view.members)
   return composed.some((item) => item.id === shot.id) ? composed[0].image : shot.image
+}
+
+function shotRect(view: View, shot: Shot) {
+  if (isMultiStage(view.settings.frame)) {
+    const inputs = studioSlots(view.order, view.settings.frame, view.screens)
+    const slot = inputs.findIndex(item => item?.id === shot.id)
+    return imageRect(shot.image, shot.image, view.settings, shot.pan, Math.max(slot, 0))
+  }
+  return imageRect(leadOf(view, shot), shot.image, view.settings, shot.pan)
 }
 
 const sameRect = (a: FractionRect, b: FractionRect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
@@ -85,15 +113,18 @@ const sameRect = (a: FractionRect, b: FractionRect) => a.x === b.x && a.y === b.
  * passage du séparé au combiné : tout ce qui change la tête d'une composition
  * rogne ses membres autrement. Rend le même tableau si aucun screenshot ne bouge.
  */
-export function reanchorShots(shots: Shot[], before: View, after: View): Shot[] {
+export function reanchorShots(shots: Shot[], before: View, after: View, pans?: ReadonlyMap<string, Pan>): Shot[] {
   let touched = false
   const next = shots.map((shot) => {
-    if (shot.layers.length === 0) return shot
-    const from = imageRect(leadOf(before, shot), shot.image, before.settings, shot.pan)
-    const to = imageRect(leadOf(after, shot), shot.image, after.settings, shot.pan)
-    if (sameRect(from, to)) return shot
+    const pan = pans?.get(shot.id)
+    const target = pan && pan !== shot.pan ? { ...shot, pan } : shot
+    if (target !== shot) touched = true
+    if (shot.layers.length === 0) return target
+    const from = shotRect(before, shot)
+    const to = shotRect(after, target)
+    if (sameRect(from, to)) return target
     touched = true
-    return { ...shot, layers: reanchor(shot.layers, from, to) }
+    return { ...target, layers: reanchor(shot.layers, from, to) }
   })
   return touched ? next : shots
 }

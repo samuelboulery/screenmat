@@ -1,6 +1,14 @@
 # Coordinates
 
-Use these five rules to place annotations and masks on a screenshot.
+Use the same style, frame, ratio and per-shot pan for inspection and rendering.
+After swapping images, check each crop again before adding a mask.
+
+For multi-device studios, inspect each image separately. Read `screen` and
+`source` from the first result and `phone.screen` and `phone.source` from the
+last. In a trio (`patio`, `canopy`, `signal`), use `tablet.screen` and
+`tablet.source` for the middle image. Use the same calculations below for each
+image. Attach each layer to its own shot. The renderer projects each shot onto
+its own glass surface.
 
 ## The frame
 
@@ -37,20 +45,27 @@ normalise a rect before sending it.
 
 **Rule 3 — the screenshot does not start at `y = 0`.** A browser frame puts a
 title bar above it; a device frame adds a bezel on all four sides. That offset is
-exactly what `inspect()` reports.
+exactly what `inspect()` reports. On a device mockup the screen dimensions
+are fixed. The reported `screen` accounts for the camera clearance and any
+unused space when `mockupFit` or the individual `pan.fit` is `contain`. In `cover` mode, `pan.zoom` narrows the source rectangle independently for each display. Pass that same `pan` to `inspect` and `render`.
 
-**Rule 4 — a locked ratio crops the screenshot.** With `deviceRatio` or a
+For every 3D studio, the window is the entire 4:3 scene.
+Use `screen` in the same local coordinates as for a device. The
+engine projects the design and its layers through the studio camera together.
+
+**Rule 4 — a locked ratio crops the screenshot.** With `cover` on a device
+mockup, `deviceRatio` on a classic device or a
 `screenRatio` other than `auto`, the screen keeps its own shape and the
 screenshot fills it at a single scale: the axis that overflows is cropped.
 `inspect()` reports which part stays visible.
 
 **Rule 5 — a layer does not follow its image.** Layers are fractions of the
 window, and `render()` draws them where the scene says. Change the frame, the
-ratio, `pan`, or — in a composition — which shot comes first, and the screenshot
+ratio, `orientation`, `mockupFit`, `pan`, or — in a composition — which shot comes first, and the screenshot
 moves under them: a redaction then covers other pixels. Every window of a
-composition takes the ratio of the first shot, so the other shots are cropped to
-it, and `inspect()` only describes an image rendered alone. Recompute positions
-whenever one of these changes. The editor updates positions automatically.
+composition uses the same display or paper size, based on the first shot.
+Other shots may be cropped. `inspect()` describes an image rendered alone.
+Recompute positions whenever one of these changes. The editor does this automatically.
 
 ## What inspect gives you
 
@@ -178,7 +193,10 @@ Defaults depend on the kind — [the layer table](#scene-layers) lists them per 
 
 ## Rotation
 
-`rotateY` tilts the window, and layers tilt with it — an annotation belongs to
+Rotation depends on the frame. Phones and tablets support all three axes.
+The laptop deck extends beyond the window in perspective. Its front edge
+is wider than the hinge. Coordinates still refer to the unprojected window.
+Layers move with the window — an annotation belongs to
 its screenshot and follows it. Your coordinates are always given in the
 window's own upright frame; the engine applies the tilt afterwards.
 

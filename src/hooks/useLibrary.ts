@@ -80,9 +80,9 @@ export function useLibrary(): Library {
 
   const addHistory = useCallback(async (entry: HistoryEntry) => {
     await store.putHistory(entry)
-    const { blob: _blob, source: _source, ...meta } = entry
+    const { blob: _blob, source: _source, studio: _studio, ...meta } = entry
     setHistory((current) => [meta, ...current])
-    setBytes((current) => current + entry.bytes)
+    setBytes((current) => current + (entry.storedBytes ?? entry.bytes))
   }, [])
 
   const purge = useCallback(async () => {

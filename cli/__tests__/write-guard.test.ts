@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { checkedOutput, resolveUnder, writeNew, writeRoot } from '../write-guard.ts'
+import { checkedOutput, resolveUnder, writeNew, writeUnder, writeRoot } from '../write-guard.ts'
 
 /* La garde qui sépare le serveur MCP du reste du disque. C'est un modèle
    distant qui fournit `output` : ce qui se teste ici, c'est ce qui arrive
@@ -114,4 +114,14 @@ describe('writeNew', () => {
     // fichier déjà pris et relancer la boucle de suffixage.
     await expect(writeNew(join(dir, 'absent', 'a.png'), Buffer.from('a'))).rejects.toThrow()
   })
+})
+
+it('refuse un répertoire de sortie redirigé et préserve le fichier existant', async () => {
+  const root = join(dir, 'allowed')
+  await mkdir(root)
+  await symlink(dir, join(root, 'outside'), 'junction')
+  await expect(writeUnder(root, 'outside/test.png', Buffer.from('x'))).rejects.toThrow(/symbolic/)
+  await writeUnder(root, 'test.png', Buffer.from('a'))
+  expect(await writeUnder(root, 'test.png', Buffer.from('b'))).toBe(join(root, 'test-2.png'))
+  expect(await readFile(join(root, 'test.png'), 'utf8')).toBe('a')
 })

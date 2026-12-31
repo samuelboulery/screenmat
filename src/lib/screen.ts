@@ -1,3 +1,6 @@
+import { stageScreen } from './mockups/stages.ts'
+import { isStage } from './wallpapers.ts'
+import { isMockup, isPaper, mockupAspect, mockupScreen } from './mockups/geometry.ts'
 import type { Point, Rect } from './annotate.ts'
 import type { Geometry, WindowBox } from './render.ts'
 import { DEFAULT_PAN, type FrameStyle, type Pan, type Settings } from '../types.ts'
@@ -67,6 +70,8 @@ function screenAspect(imageWidth: number, imageHeight: number, settings: Setting
  * cherche : avec `s` le rapport de l'écran, `A = s / (1 − 2β(1 − s))`.
  */
 export function windowAspect(imageWidth: number, imageHeight: number, settings: Settings): number {
+  if (isStage(settings.frame)) return 0.75
+  if (isMockup(settings.frame)) return mockupAspect(settings.frame, imageHeight / imageWidth, settings.orientation)
   const s = screenAspect(imageWidth, imageHeight, settings)
   if (!isDevice(settings.frame)) return s + titleBarOf(settings)
 
@@ -88,7 +93,7 @@ export function frameBezel(box: WindowBox, frame: 'macbook' | 'iphone'): number 
 
 /** Rectangle occupé par le screenshot dans sa fenêtre, en pixels du canvas et
  *  dans le repère non tourné de la fenêtre. */
-export type ScreenRect = { x: number; y: number; width: number; height: number }
+export type ScreenRect = { x: number; y: number; width: number; height: number; zoom?: number }
 
 /**
  * Où le screenshot atterrit dans sa fenêtre. Source unique : le cadre le
@@ -96,7 +101,14 @@ export type ScreenRect = { x: number; y: number; width: number; height: number }
  * machines. Recalculer ce rectangle ailleurs, c'est le voir diverger — c'est
  * exactement ce qui faisait ignorer le bezel à `inspect()`.
  */
-export function screenRect(box: WindowBox, geometry: Geometry, settings: Settings): ScreenRect {
+export function screenRect(box: WindowBox, geometry: Geometry, settings: Settings, image: ImageSize, pan?: Pan): ScreenRect {
+  const { frame } = settings
+  if (isStage(frame) || isMockup(frame)) {
+    const fit = isPaper(frame) ? 'cover' : pan?.fit ?? settings.mockupFit
+    const area = isStage(frame) ? stageScreen(frame, box, image, fit) : mockupScreen(frame, box, image, fit)
+    // En mode Ajuster, conserver le zoom pour le retour à Remplir.
+    return fit === 'cover' && pan?.zoom ? { ...area, zoom: pan.zoom } : area
+  }
   if (isDevice(settings.frame)) {
     const bezel = frameBezel(box, settings.frame)
     return {
@@ -126,7 +138,11 @@ export function frameRadius(box: WindowBox, geometry: Geometry, settings: Settin
   return geometry.radius * box.scale
 }
 
-type ImageSize = { naturalWidth: number; naturalHeight: number }
+export type ImageSize = { naturalWidth: number; naturalHeight: number }
+
+function coverScale(screen: ScreenRect, image: ImageSize) {
+  return Math.max(screen.width / image.naturalWidth, screen.height / image.naturalHeight) * (screen.zoom ?? 1)
+}
 
 /**
  * La part du screenshot visible dans son écran, en pixels de l'image. Toujours
@@ -139,7 +155,7 @@ type ImageSize = { naturalWidth: number; naturalHeight: number }
  * cacherait autre chose que ce qu'on voit.
  */
 export function sourceRect(screen: ScreenRect, image: ImageSize, pan: Pan = DEFAULT_PAN): Rect {
-  const scale = Math.max(screen.width / image.naturalWidth, screen.height / image.naturalHeight)
+  const scale = coverScale(screen, image)
   const w = Math.min(image.naturalWidth, screen.width / scale)
   const h = Math.min(image.naturalHeight, screen.height / scale)
   return {
@@ -155,7 +171,7 @@ export function sourceRect(screen: ScreenRect, image: ImageSize, pan: Pan = DEFA
  *  qui ne déborde pas : sous un demi-pixel, c'est l'arrondi d'un rapport égal,
  *  et `panTo` diviserait le geste par ce presque-rien. */
 export function panTravel(box: WindowBox, screen: ScreenRect, image: ImageSize): Point {
-  const scale = Math.max(screen.width / image.naturalWidth, screen.height / image.naturalHeight)
+  const scale = coverScale(screen, image)
   const overflow = (shown: number, room: number) => (shown - room < 0.5 ? 0 : (shown - room) / box.width)
   return {
     x: overflow(image.naturalWidth * scale, screen.width),
@@ -170,5 +186,5 @@ export function panTravel(box: WindowBox, screen: ScreenRect, image: ImageSize):
 export function panTo(origin: Pan, delta: Point, travel: Point): Pan {
   const axis = (from: number, moved: number, room: number) =>
     room > 0 ? Math.min(1, Math.max(0, from - moved / room)) : from
-  return { x: axis(origin.x, delta.x, travel.x), y: axis(origin.y, delta.y, travel.y) }
+  return { ...origin, x: axis(origin.x, delta.x, travel.x), y: axis(origin.y, delta.y, travel.y) }
 }

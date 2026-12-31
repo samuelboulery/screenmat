@@ -1,3 +1,5 @@
+import StudioSources, { type StudioBinding } from './StudioSources.tsx'
+import { STUDIO_DEVICES } from '../lib/wallpapers.ts'
 import { useRef } from 'react'
 import ShotThumbnail from './ShotThumbnail.tsx'
 import LayersPanel, { type LayersPanelProps } from './LayersPanel.tsx'
@@ -13,6 +15,7 @@ type ImagesPanelProps = {
   /** Images retenues dans la composition, en mode combiné. */
   members: readonly string[]
   mode: OutputMode
+  studio?: StudioBinding
   /** État de chaque image dans le lot en cours d'export, s'il y en a un. */
   queue: readonly QueueItem[]
   onMode: (mode: OutputMode) => void
@@ -35,7 +38,9 @@ type ImagesPanelProps = {
 export default function ImagesPanel(props: ImagesPanelProps) {
   const { shots, activeId, members, mode } = props
   const dragged = useRef<number | null>(null)
-  const combined = mode === 'combined'
+  const { studio } = props
+  const combined = !studio && mode === 'combined'
+  const summary = combined ? m.workspace.images.combinedCount(members.length, shots.length) : m.workspace.images.onePerImage
   const modes = [
     { value: 'separate', label: m.workspace.images.separate, title: m.workspace.images.onePerImage },
     { value: 'combined', label: m.workspace.images.combined, title: m.workspace.images.combinedHint },
@@ -54,10 +59,11 @@ export default function ImagesPanel(props: ImagesPanelProps) {
           </div>
         }
       >
-        {shots.length > 1 && (
+        {studio && <StudioSources {...studio} shots={shots} activeId={activeId} onActivate={props.onActivate} onAdd={props.onAdd} />}
+        {!studio && shots.length > 1 && (
           <Segmented className="w-full" options={modes} value={mode} onPick={props.onMode} />
         )}
-        <ul className="-m-1 max-h-[38vh] space-y-1 overflow-y-auto p-1">
+        {!studio && <ul className="-m-1 max-h-[38vh] space-y-1 overflow-y-auto p-1">
           {shots.map((shot, index) => {
             const status = props.queue.find((item) => item.shotId === shot.id)?.status
             const member = members.includes(shot.id)
@@ -109,7 +115,7 @@ export default function ImagesPanel(props: ImagesPanelProps) {
               </li>
             )
           })}
-        </ul>
+        </ul>}
       </Section>
 
       <div className="min-h-0 flex-1 overflow-y-auto border-t border-hairline pt-4">
@@ -118,7 +124,7 @@ export default function ImagesPanel(props: ImagesPanelProps) {
 
       <div className="flex items-center justify-between border-t border-hairline pt-3">
         <span className="t-mono-micro text-dim">
-          {combined ? m.workspace.images.combinedCount(members.length, shots.length) : m.workspace.images.onePerImage}
+          {studio ? m.inspector.mockup.screenCount(studio.inputs.filter(Boolean).length, STUDIO_DEVICES[studio.frame].length) : summary}
         </span>
         <IconButton icon={NewSessionIcon} label={m.workspace.images.newSession} onClick={props.onNewSession} />
       </div>

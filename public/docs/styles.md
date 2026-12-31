@@ -55,6 +55,12 @@ pnpm cli styles
 
 `name` is what you pass; `label` is what the style calls itself in the app.
 
+## Studio styles
+
+Save the frame, backdrop and lighting in a style. Supply the images and
+per-display `pan` and `layers` with the scene each time. Pass the same style
+to `inspect` and `render` so they agree on the positions of all screens.
+
 ## Precedence
 
 Three layers, each overriding the one below:

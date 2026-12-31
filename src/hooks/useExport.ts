@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { nextId } from '../lib/annotate.ts'
-import { copyScene, exportScene, humanSize, sceneFilename } from '../lib/export.ts'
+import { copyScene, exportScene, humanSize, renderedThumbnail, sceneFilename } from '../lib/export.ts'
 import { m } from '../lib/i18n/index.ts'
+import { isStage } from '../lib/wallpapers.ts'
+import { isMockup } from '../lib/mockups/geometry.ts'
 import { loadImage, makeThumbnail } from '../lib/image.ts'
 import type { HistoryEntry, Scene } from '../types.ts'
 
@@ -103,6 +105,11 @@ export async function archive(
   // aucun accès réseau, c'est le blob local qui revient.
   const source = await fetch(shot.image.src).then((response) => response.blob())
 
+  const studio = isStage(scene.settings.frame) || isMockup(scene.settings.frame) ? {
+    composition: { ...scene.composition, screens: undefined },
+    others: await Promise.all(scene.shots.slice(1).map(item => fetch(item.image.src).then(response => response.blob()))),
+    shots: scene.shots.map(({ name, layers, pan, placement }) => ({ name, layers, pan, placement })),
+  } : undefined
   await remember({
     id: nextId('export'),
     createdAt: Date.now(),
@@ -110,9 +117,11 @@ export async function archive(
     ratio: scene.settings.ratio,
     scale,
     bytes: blob.size,
+    storedBytes: blob.size + source.size + (studio?.others.reduce((sum, item) => sum + item.size, 0) ?? 0),
     settings: scene.settings,
     styleId: styleId ?? undefined,
-    thumbnail: await thumbnail(blob),
+    thumbnail: renderedThumbnail(blob) ?? await thumbnail(blob),
+    studio,
     blob,
     source,
   })

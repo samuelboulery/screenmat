@@ -30,14 +30,12 @@ import { useShots } from './hooks/useShots.ts'
 import { useSideFile, type SideTarget } from './hooks/useSideFile.ts'
 import { useNarrow, useShortcuts } from './hooks/useShortcuts.ts'
 import { m } from './lib/i18n/index.ts'
-import { loadImage } from './lib/image.ts'
 import { canCaptureTab } from './lib/tab-capture.ts'
+import { DEFAULT_COMPOSITION, type Annotation } from './types.ts'
 import { getHistoryBlobs } from './lib/store.ts'
 import { exportStyle, parseSettings } from './lib/styles.ts'
-import { isWallpaper } from './lib/wallpapers.ts'
-import type { Annotation } from './types.ts'
+import { fillsCanvas, isMultiStage, isWallpaper, STUDIO_DEVICES } from './lib/wallpapers.ts'
 
-/** Ce qu'un `<input type=file>` sert à choisir, selon le bouton cliqué. */
 type PickTarget = 'shot' | SideTarget
 
 export default function App() {
@@ -46,7 +44,6 @@ export default function App() {
   /** Accusé de réception bref, dans la ligne d'état : enregistrer un style ne
    *  change presque rien à l'écran, il faut le dire. */
   const [note, setNote] = useState<string | null>(null)
-  /** Une écriture refusée se dit : la note seule mentirait. */
   const fail = (fallback: string) => (cause: unknown) =>
     setFailure(cause instanceof Error ? cause.message : fallback)
   useEffect(() => {
@@ -55,7 +52,6 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [note])
 
-  // Abonne tout l'arbre à la langue : ce rendu redescend, chacun relit `m`.
   const { lang } = useLang()
   useEffect(() => {
     document.title = m.core.title
@@ -88,33 +84,34 @@ export default function App() {
   const styles = useStyleActions(library, settings, restyle)
   const { activeStyle, watermarkImage } = styles
 
-
-  const wallpaper = useWallpaper(settings.background, 'full', setFailure)
+  const wallpaper = useWallpaper(fillsCanvas(settings, composition.layout) ? 'mesh' : settings.background, 'full', setFailure)
 
   const { scene, output: size } = useScene({
+    onStageError: setFailure,
     shots: shots.shots,
     activeShot: shots.activeShot,
+    activate: shots.activate,
     selection: shots.selection,
     settings,
     composition,
     scale,
-    // Un fond macOS prend la place de l'image perso, jamais l'inverse : pendant
-    // qu'il charge, c'est l'aplat qui doit se voir, pas l'image d'avant.
+    // Pendant le chargement, l’aplat prend la place du fond système.
     backgroundImage: isWallpaper(settings.background) ? wallpaper : doc.backgroundImage,
     activeStyle,
     watermarkImage,
   })
 
-
   const exporter = useExport(library.addHistory, library.activeStyleId)
 
+  const screens = isMultiStage(settings.frame) ? STUDIO_DEVICES[settings.frame].length : 0
+  const missing = Math.max(0, screens - shots.shots.length)
   const onExport = useCallback(() => {
-    if (scene) void exporter.exportScene(scene, scale)
-  }, [scene, scale, exporter])
+    if (scene && !missing) void exporter.exportScene(scene, scale)
+  }, [scene, scale, exporter, missing])
 
   const onCopy = useCallback(() => {
-    if (scene) void exporter.copyScene(scene, scale)
-  }, [scene, scale, exporter])
+    if (scene && !missing) void exporter.copyScene(scene, scale)
+  }, [scene, scale, exporter, missing])
 
   const batchExport = useBatchExport({
     scene,
@@ -171,8 +168,6 @@ export default function App() {
     onPickWatermark: () => pick('watermark'),
   })
 
-  /* --- Historique ------------------------------------------------------- */
-
   const reopen = useCallback(
     async (id: string) => {
       const entry = library.history.find((item) => item.id === id)
@@ -181,10 +176,11 @@ export default function App() {
       try {
         const blobs = await getHistoryBlobs(id)
         if (!entry || !blobs) throw new Error(m.workspace.history.gone)
-        shots.replaceAll([await loadImage(blobs.source)], [entry.name])
+        await shots.reopen(blobs, entry.name)
         batch.reset()
         batchExport.reset()
         doc.reset()
+        if (blobs.studio) setComposition({ ...(blobs.studio.composition ?? DEFAULT_COMPOSITION), screens: undefined })
       } catch (cause: unknown) {
         setFailure(cause instanceof Error ? cause.message : m.workspace.history.reopenFailed)
         return
@@ -194,7 +190,7 @@ export default function App() {
       // `rgba(NaN, …)` au rendu. IndexedDB est une frontière, comme un import.
       setSettings(parseSettings(entry.settings))
     },
-    [library.history, shots, setSettings, confirm, batch, batchExport, doc],
+    [library.history, shots, setSettings, setComposition, confirm, batch, batchExport, doc],
   )
 
   const purge = () =>
@@ -222,19 +218,16 @@ export default function App() {
     setFailure(null)
   }, [shots, batch, doc, confirm])
 
-
   const empty = shots.shots.length === 0
-  // Hors écran d'import — qui l'affiche lui-même —, `input.error` rejoint la
-  // ligne d'alerte : une capture d'onglet ratée depuis l'éditeur ne doit pas
-  // rester muette.
   const problem = failure ?? (empty ? null : input.error) ?? exporter.error ?? library.error ?? batch.error
   const captureTab = canCaptureTab(navigator.mediaDevices) ? () => void input.captureTab() : undefined
-  const separateBatch = output.mode === 'separate' && shots.shots.length > 1
+  const separateBatch = !screens && output.mode === 'separate' && shots.shots.length > 1
 
   const actions = (
     <>
       {scene && (
         <StylesMenu
+          view={anchored.view}
           styles={library.styles}
           active={activeStyle}
           scene={scene}
@@ -260,7 +253,8 @@ export default function App() {
         <HistoryIcon />
         <span className="max-[1180px]:hidden">{m.workspace.history.title}</span>
       </Button>
-      {!empty && (
+      {!empty && missing > 0 && <Button variant="primary" onClick={input.openPicker}>{m.inspector.mockup.addSources(missing)}</Button>}
+      {!empty && !missing && (
         <ExportMenu
           scale={scale}
           format={settings.format}
@@ -320,6 +314,7 @@ export default function App() {
             onRedo={history.redo}
             onNewSession={() => void newSession()}
             onKeys={onCanvasKeys}
+            onAcceptGallery={history.accept}
             onChange={retune}
             onCompose={anchored.recompose}
             onPlace={shots.place}

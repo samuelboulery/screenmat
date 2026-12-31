@@ -16,12 +16,12 @@ import { findPackageJSON } from 'node:module'
 import { basename } from 'node:path'
 import { inspect, render } from './api.ts'
 import { addressText, capture, captureName, captureTarget, privateHostWarning } from './capture.ts'
-import { checkedOutput, resolveUnder, writeNew, writeRoot } from './write-guard.ts'
+import { checkedOutput, resolveUnder, writeUnder, writeRoot } from './write-guard.ts'
 import { STYLES_DIR, assertStyleName, listStyles } from './styles-dir.ts'
 import { ANNOTATION_LIMITS } from '../src/lib/annotate.ts'
 import { SCREEN_RATIOS } from '../src/lib/screen.ts'
 import { SERIES } from '../src/lib/series.ts'
-import type { BackgroundKind } from '../src/types.ts'
+import { FINISHES, FRAME_STYLES, LIGHTS, MAX_ZOOM, MOCKUP_FITS, ORIENTATIONS, type BackgroundKind } from '../src/types.ts'
 
 const REPERE = `Repère des calques — à lire avant de placer quoi que ce soit.
 Un rect est en fractions de la LARGEUR DE LA FENÊTRE (le cadre dessiné autour du
@@ -64,7 +64,7 @@ const layer = z.object({
   redaction: z
     .enum(['blur', 'pixel', 'solid'])
     .optional()
-    .describe('Mode de masquage, pour kind=redaction. Cuit dans les pixels : illisible à l’export.'),
+    .describe('Use a solid rectangle for private text and verify coverage in the export.'),
   redactionShape: z.enum(['rect', 'ellipse']).optional().describe('kind=redaction. ellipse is inscribed in rect.'),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe('Hex à six chiffres, ex. #FFD479.'),
   size: z.number().min(ANNOTATION_LIMITS.size.min).max(ANNOTATION_LIMITS.size.max).optional(),
@@ -85,11 +85,17 @@ const layer = z.object({
  *  à chaque tour et laisserait croire que la graine ou le grain changent sa
  *  réponse. */
 const geometrySettings = z.object({
-  frame: z.enum(['browser', 'macbook', 'iphone', 'none']).optional(),
+  frame: z.enum(FRAME_STYLES).optional().describe(
+    'duet and tandem take two shots (MacBook or iPad, iPhone). patio, canopy and signal take three (MacBook, iPad, iPhone). Inspect each source using screen/source for the first, tablet.screen/source for the middle and phone.screen/source for the last.',
+  ),
+  orientation: z.enum(ORIENTATIONS).optional().describe('Phone and tablet mockups. Auto follows the first screenshot.'),
+  mockupFit: z.enum(MOCKUP_FITS).optional().describe('Device mockups: cover (default) crops to the display, contain fits the whole image.'),
   ratio: z.enum(['auto', '4:3', '1:1', '16:9', '9:16']).optional(),
   padding: z.number().min(0).max(0.3).optional(),
   radius: z.number().min(0).max(0.08).optional(),
-  rotateY: z.number().min(-24).max(24).optional(),
+  rotateX: z.number().min(-55).max(55).optional().describe('Phones and tablets. Laptop camera limited to -40 through 0.'),
+  rotateZ: z.number().min(-180).max(180).optional().describe('Phones and tablets. Print limited to ±18 degrees.'),
+  rotateY: z.number().min(-24).max(24).optional().describe('Classic frames, phones and tablets. Laptop limited to ±22 degrees.'),
   titleBar: z.boolean().optional(),
   deviceRatio: z.boolean().optional().describe('macbook|iphone: lock the screen to the device ratio; the screenshot is cropped to fill it.'),
   screenRatio: z.enum(SCREEN_RATIOS).optional().describe('browser|none: screen ratio; the screenshot is cropped to fill it.'),
@@ -97,9 +103,12 @@ const geometrySettings = z.object({
 
 /** Part visible d'un screenshot rogné par un ratio verrouillé. */
 const pan = z
-  .object({ x: z.number().min(0).max(1).optional(), y: z.number().min(0).max(1).optional() })
+  .object({
+    x: z.number().min(0).max(1).optional(), y: z.number().min(0).max(1).optional(),
+    zoom: z.number().min(1).max(MAX_ZOOM).optional(), fit: z.enum(MOCKUP_FITS).optional(),
+  })
   .optional()
-  .describe('Which part of a cropped screenshot shows, per axis: 0 start, 0.5 centre (default), 1 end.')
+  .describe('Which part of a cropped screenshot shows, per axis: 0 start, 0.5 centre (default), 1 end. Mockups also support per-shot fit and zoom (1–3 in cover mode).')
 
 const settings = geometrySettings
   .extend({
@@ -108,8 +117,10 @@ const settings = geometrySettings
     background: z
       .enum(Object.values(SERIES).flat() as [BackgroundKind, ...BackgroundKind[]])
       .optional()
-      .describe('mesh|gradient|solid follow the screenshot colours; tahoe-dark|sonoma-light|big-sur-day|… are the real macOS wallpapers; windows-11-light|windows-11-dark|windows-10|windows-8|windows-7|windows-xp the Windows ones; bayer|halftone|scanlines|atkinson|stipple|crosshatch|contours|ridgelines|riso|glyphs|truchet are two-tone dithered patterns.'),
-    islandSide: z.enum(['left', 'right']).optional().describe('iphone with a landscape screenshot: which short edge carries the island. Default left.'),
+      .describe(`${SERIES.photo.join('|')} are photo sets. mesh|gradient|solid follow the screenshot colours; tahoe-dark|sonoma-light|big-sur-day|… are the real macOS wallpapers; windows-11-light|windows-11-dark|windows-10|windows-8|windows-7|windows-xp the Windows ones; bayer|halftone|scanlines|atkinson|stipple|crosshatch|contours|ridgelines|riso|glyphs|truchet are two-tone dithered patterns.`),
+    lighting: z.enum(LIGHTS).optional(),
+    finish: z.enum(FINISHES).optional().describe('Metal finish. Cobalt, sage, orange and lilac are for phones and tablets. Default silver.'),
+    islandSide: z.enum(['left', 'right']).optional().describe('Camera side on landscape phones. Default left.'),
     theme: z.enum(['auto', 'light', 'dark']).optional(),
     url: z.string().max(200).optional().describe('Texte de la barre d’adresse, pour frame=browser.'),
     shadow: z.number().min(0).max(2).optional(),
@@ -139,11 +150,11 @@ masquer quelque chose.
 
 Avant de placer un calque, appeler screenmat_inspect : sa description porte le
 repère de coordonnées, et sa réponse dit où le screenshot atterrit.`,
-    inputSchema: {
+    inputSchema: z.strictObject({
       shots: z
         .array(
           z.object({
-            input: z.string().describe('Chemin du screenshot à embellir.'),
+            input: z.string().trim().min(1).describe('Chemin du screenshot à embellir.'),
             layers: z.array(layer).max(64).optional(),
             placement: z
               .object({
@@ -159,7 +170,7 @@ repère de coordonnées, et sa réponse dit où le screenshot atterrit.`,
         .min(1)
         .max(24),
       output: z.string().optional().describe('Chemin du fichier à écrire. Défaut : <input>-screenmat.<format>.'),
-      style: z.string().optional().describe(`Nom d'un style enregistré, jamais un chemin (voir screenmat_list_styles).`),
+      style: z.string().trim().min(1).optional().describe(`Nom d'un style enregistré, jamais un chemin (voir screenmat_list_styles).`),
       settings,
       composition: z
         .object({
@@ -171,7 +182,7 @@ repère de coordonnées, et sa réponse dit où le screenshot atterrit.`,
         .optional()
         .describe('Disposition multi-shot. Sans effet à un seul shot.'),
       scale: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional().describe('Défaut : 2.'),
-    },
+    }),
   },
   async (args) => {
     // Un nom listé, jamais un chemin : voir `assertStyleName`.
@@ -181,7 +192,7 @@ repère de coordonnées, et sa réponse dit où le screenshot atterrit.`,
     // Sans `output`, le défaut se replie sur son seul nom de fichier : la
     // racine décide déjà du dossier, y compris quand SCREENMAT_OUT la déplace.
     const wanted = checkedOutput(args.output ?? basename(defaultOutput(args.shots[0]!.input, result.format)), result.format)
-    const output = await writeNew(resolveUnder(root, wanted), result.buffer)
+    const output = await writeUnder(root, wanted, result.buffer)
 
     // On renvoie un chemin, jamais l'image : une PNG en base64 coûterait des
     // milliers de tokens par appel pour une image que le modèle n'a pas besoin
@@ -200,12 +211,16 @@ retrouve décalée de la hauteur de la barre de titre.
 
 ${REPERE}`,
     inputSchema: {
-      input: z.string().describe('Chemin du screenshot.'),
+      input: z.string().trim().min(1).describe('Chemin du screenshot.'),
+      style: z.string().trim().min(1).optional().describe('Style name from screenmat_list_styles.'),
       settings: geometrySettings.optional(),
       pan,
     },
   },
-  async ({ input, settings: overrides, pan: position }) => json(await inspect(input, overrides, position)),
+  async ({ input, settings: overrides, pan: position, style }) => {
+    if (style !== undefined) await assertStyleName(style)
+    return json(await inspect(input, overrides, position, style))
+  },
 )
 
 server.registerTool(
@@ -241,10 +256,11 @@ Private, loopback and link-local hosts can be reached; only capture URLs the use
   async ({ url, output, ...options }) => {
     // URL et chemin validés avant de lancer un navigateur pour rien.
     const target = captureTarget(url)
-    const wanted = resolveUnder(writeRoot(), checkedOutput(output ?? captureName(target), 'png'))
+    const root = writeRoot()
+    const wanted = resolveUnder(root, checkedOutput(output ?? captureName(target), 'png'))
     const warning = privateHostWarning(target)
     const png = await capture(url, options)
-    const path = await writeNew(wanted, png)
+    const path = await writeUnder(root, wanted, png)
     // Largeur et hauteur lues dans l'en-tête IHDR du PNG, sans le décoder.
     return json({ output: path, width: png.readUInt32BE(16), height: png.readUInt32BE(20), address: addressText(target), ...(warning ? { warning } : {}) })
   },

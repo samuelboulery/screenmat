@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
+import { loadImage } from '../lib/image.ts'
+import type { HistoryBlobs } from '../lib/store.ts'
 import { moved, panShot, reanchorShots, toggled, type View } from '../lib/anchor.ts'
 import { createAnnotation, nextId, type Point } from '../lib/annotate.ts'
 import { DUPLICATE_OFFSET } from '../lib/handles.ts'
@@ -44,7 +46,7 @@ export type ShotsState = {
   /** L'unique calque sélectionné, `null` dès qu'ils sont zéro ou plusieurs. */
   selectedLayerId: string | null
   add: (images: HTMLImageElement[], names: string[], layers?: Annotation[]) => void
-  replaceAll: (images: HTMLImageElement[], names: string[]) => void
+  reopen: (blobs: HistoryBlobs, name: string) => Promise<void>
   /** Fait entrer ou sortir un shot de la composition, sans changer l'actif :
    *  cliquer une image ne vide plus jamais la sélection du lot. */
   toggleMember: (id: string) => void
@@ -61,7 +63,7 @@ export type ShotsState = {
   pan: (shotId: string, next: Pan, travel: Point) => void
   /** Recale les calques de toutes les images d'une vue à l'autre : un réglage,
    *  un ordre ou une composition qui déplace le screenshot dans sa fenêtre. */
-  reanchor: (before: View, after: View) => void
+  reanchor: (before: View, after: View, pans?: ReadonlyMap<string, Pan>) => void
   /** Renvoie l'identifiant du calque créé — l'appelant en a besoin tout de
    *  suite, pour ouvrir la saisie d'un label par exemple. */
   createAnnotation: (shotId: string, kind: AnnotationKind, rect: FractionRect) => string
@@ -83,6 +85,15 @@ export type ShotsState = {
   reset: () => void
 }
 
+export const buildShots = (images: HTMLImageElement[], names: string[], layers: Annotation[] = []): Shot[] =>
+  images.map((image, index) => ({
+    id: nextId('shot'),
+    name: names[index] ?? `shot-${index + 1}`,
+    image,
+    palette: extractPalette(image),
+    layers: index === 0 ? layers : [],
+  }))
+
 /**
  * Les shots et leur arbre de calques. L'extraction de palette ne dépend que de
  * l'image : elle est faite une fois à l'import, jamais à chaque mouvement de
@@ -95,25 +106,20 @@ export function useShots(): ShotsState {
   const [selection, setSelection] = useState<string[]>([])
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([])
 
-  const build = (images: HTMLImageElement[], names: string[], layers: Annotation[] = []): Shot[] =>
-    images.map((image, index) => ({
-      id: nextId('shot'),
-      name: names[index] ?? `shot-${index + 1}`,
-      image,
-      palette: extractPalette(image),
-      layers: index === 0 ? layers : [],
-    }))
-
   const add = useCallback((images: HTMLImageElement[], names: string[], layers?: Annotation[]) => {
-    const fresh = build(images, names, layers)
+    const fresh = buildShots(images, names, layers)
     if (fresh.length === 0) return
     setShots((current) => [...current, ...fresh])
     setActiveShotId((current) => current || fresh[0].id)
     setSelection((current) => [...current, ...fresh.map((shot) => shot.id)])
   }, [])
 
-  const replaceAll = useCallback((images: HTMLImageElement[], names: string[]) => {
-    const fresh = build(images, names)
+  const reopen = useCallback(async ({ source, studio }: HistoryBlobs, name: string) => {
+    const images = await Promise.all([source, ...(studio?.others ?? [])].map(loadImage))
+    const fresh = buildShots(images, studio ? studio.shots.map(shot => shot.name) : [name]).map((shot, i) => {
+      const edits = studio?.shots[i]
+      return edits ? { ...shot, layers: edits.layers, pan: edits.pan, placement: edits.placement } : shot
+    })
     setShots(fresh)
     setActiveShotId(fresh[0]?.id ?? '')
     setSelection(fresh.map((shot) => shot.id))
@@ -155,8 +161,8 @@ export function useShots(): ShotsState {
     setShots((current) => current.map((shot) => (shot.id === shotId ? panShot(shot, next, travel) : shot)))
   }, [])
 
-  const reanchor = useCallback((before: View, after: View) => {
-    setShots((current) => reanchorShots(current, before, after))
+  const reanchor = useCallback((before: View, after: View, pans?: ReadonlyMap<string, Pan>) => {
+    setShots((current) => reanchorShots(current, before, after, pans))
   }, [])
 
   const patchLayers = useCallback(
@@ -345,7 +351,7 @@ export function useShots(): ShotsState {
     selectedLayerIds,
     selectedLayerId: selectedLayerIds.length === 1 ? selectedLayerIds[0] : null,
     add,
-    replaceAll,
+    reopen,
     toggleMember,
     setMembers,
     activate,

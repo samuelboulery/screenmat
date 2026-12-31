@@ -69,3 +69,18 @@ describe('render — précédence style / réglages', () => {
     expect(result.width).toBe(result.height)
   })
 })
+
+it('inspecte le même style et applique les réglages explicites d’une scène JSON', async () => {
+  const { createCanvas } = await import('@napi-rs/canvas')
+  const { inspect } = await import('../api.ts')
+  const input = join(dir, 'sample.png')
+  await writeFile(input, createCanvas(120, 80).toBuffer('image/png'))
+  const settings = { ratio: '1:1' } as const
+  const geometry = await inspect(input, settings, undefined, 'docs')
+  const explicit = await inspect(input, { ...settings, frame: 'macbook' })
+  expect(geometry).toEqual(explicit)
+  const result = await render(JSON.stringify({ style: 'docs', settings, shots: [{ input }], scale: 1 }))
+  expect(result.settings.frame).toBe('macbook')
+  expect(result.width).toBe(geometry.canvas.width)
+  expect(result.height).toBe(geometry.canvas.height)
+})

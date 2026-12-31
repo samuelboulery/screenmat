@@ -16,7 +16,10 @@ From a checkout, import the file: `import { render } from './cli/api.ts'`. Node
 function render(input: SceneSpec | SimpleSpec | unknown): Promise<RenderResult>
 ```
 
-It takes either of two shapes and validates both through the same parser.
+Pass an object or its JSON string. Use `input` for one screenshot without
+annotations. For multiple displays or annotations use `shots` and put each
+layer in `shots[i].layers`. Combining top-level `input` with `shots`, or putting
+`layers` at the root, raises an error. Explicit settings override the style.
 
 **`SimpleSpec`** is sugar for the common case — one image, some settings:
 
@@ -24,7 +27,7 @@ It takes either of two shapes and validates both through the same parser.
 type SimpleSpec = {
   input: string | Uint8Array
   settings?: Partial<Settings>
-  pan?: { x?: number; y?: number }
+  pan?: { x?: number; y?: number; zoom?: number; fit?: 'cover' | 'contain' }
   style?: string
   scale?: number
 }
@@ -81,7 +84,8 @@ was just produced in memory — by Playwright, say — and never touched the dis
 function inspect(
   input: string | Uint8Array,
   settings?: Partial<Settings>,
-  pan?: { x?: number; y?: number },
+  pan?: { x?: number; y?: number; zoom?: number; fit?: 'cover' | 'contain' },
+  style?: string,
 ): Promise<InspectResult>
 ```
 
@@ -94,18 +98,25 @@ type InspectResult = {
   imageHeight: number
   screen: { x: number; y: number; w: number; h: number }
   source: { x: number; y: number; w: number; h: number }
+  phone?: { screen: { x: number; y: number; w: number; h: number }; source: { x: number; y: number; w: number; h: number } }
   titleBar: number
   canvas: { width: number; height: number }
 }
 ```
+
+For `duet` and `tandem`, pass two shots to `render`, main display first and
+iPhone last. For `patio`, `canopy` and `signal`, pass three shots in the order
+MacBook Pro, iPad, iPhone. Call `inspect` once per input. Use the top-level
+`screen` and `source` for the first input, `tablet.screen` and `tablet.source`
+for the middle input in a trio, and `phone.screen` and `phone.source` for the last.
 
 `screen` and `titleBar` are in fractions of the **window width** — the frame
 layers live in. `source` is the part of the screenshot visible in `screen`, in
 the image's own pixels: the whole image, unless a locked ratio crops it.
 `imageWidth` and `imageHeight` are the raw pixels of the source image. Pass the
 same geometry settings you intend to render with: `frame`, `ratio`, `padding`,
-`radius`, `rotateY`, `titleBar`, `deviceRatio` and `screenRatio` all move the
-screenshot — and the same `pan`, when a ratio is locked.
+`radius`, `rotateX`, `rotateY`, `rotateZ`, `orientation`, `mockupFit`, `titleBar`,
+`deviceRatio` and `screenRatio`. Pass the same `pan` for a cropped image.
 
 ```ts
 const { screen, source } = await inspect('login.png', { frame: 'macbook' })
@@ -169,15 +180,15 @@ partial result.
 | `Impossible de lire <source> : …` | The path could not be read. |
 | `Impossible de décoder <source> : …` | The bytes are not a decodable image. |
 | `background: "image" demande un champ background…` | `settings.background` is `image` but the scene has no `background` source. |
-| `Scène illisible : ce n'est pas du JSON` | A string was passed that is not valid JSON. |
-| `Une scène est un objet JSON` | The argument is not an object. |
-| `Une scène a besoin d'au moins un shot…` | No entry in `shots` had a usable `input`. |
-| `url attend une URL http(s) — reçu « x »` | `capture` was given something other than an `http:`/`https:` URL. |
+| `Unreadable scene: not JSON` | A string was passed that is not valid JSON. |
+| `A scene is a JSON object` | The argument is not an object. |
+| `A scene needs at least one shot…` | No entry in `shots` had a usable `input`. |
+| `Expected an http(s) URL` | `capture` was given something other than an `http:`/`https:` URL. |
 | `width attend un entier entre 320 et 3840 — reçu « x »` | A `capture` option out of range — the field is named. |
-| `Impossible de capturer <url> : …` | Navigation failed or timed out, a `waitFor` selector never appeared, `playwright-core` is missing, no browser was found, or the capture outgrew its time or size budget. |
+| `Impossible de capturer <origin> : …` | Navigation failed or timed out, a `waitFor` selector never appeared, `playwright-core` is missing, no browser was found, or the capture outgrew its time or size budget. |
 | `Style « x » introuvable dans <dir> — disponibles : …` | Unknown `style` name. |
 
-Out-of-range values do not throw: they are clamped. An unknown enum value falls
-back to its default, and an unknown layer `kind` is dropped without taking the
-scene down with it. The rule is deliberate — better a visual missing one arrow
-than a failed build because a model invented a layer type.
+See [scene validation](#scene-how-validation-works) for input limits, mask
+validation and output dimensions. Use trusted local files. Native image
+decoding runs inside your process and can allocate memory before dimensions
+are known.

@@ -4,6 +4,10 @@ export const editorFr: typeof editorEn = {
   brand: 'Screenmat', dev: 'CLI & MCP', useStyle: 'Automatiser ce style', getStyle: 'Télécharger le style',
   cli: 'Lancez cette commande dans le dossier du style et de votre image. Remplacez capture.png par son nom.',
   mcp: 'Placez empreinte.screenmat.json dans ~/.screenmat/styles/. Passez ces arguments à screenmat_render avec le chemin local de votre image.',
+  studio: {
+    cli: 'Placez le style et les captures dans le même dossier. Remplacez les noms des fichiers en gardant l’ordre des appareils.',
+    mcp: 'Placez empreinte.screenmat.json dans ~/.screenmat/styles/. Dans les arguments de screenmat_render, indiquez le chemin de chaque capture à la place du nom proposé.',
+  },
   styleNote: 'Le style reprend les réglages du cadre et du fond. Les images, annotations, masques et filigranes en sont exclus.',
   fallback: 'Pour un fond personnel ou un fond système, consultez le guide des scènes.',
   code: 'Copier le code', copyError: 'Sélectionnez le code pour le copier manuellement.',

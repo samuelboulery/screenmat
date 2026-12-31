@@ -20,6 +20,19 @@ Pour illustrer une série d’étapes, choisissez un cadre et laissez Screenmat 
 
 [Essayer cet exemple dans l’éditeur](https://screenmat.vercel.app/app/?demo=notes)
 
+## Mockups et supports imprimés
+
+La galerie propose neuf mockups, six décors et dix-neuf studios 3D. Déposez une capture sur un écran, glissez-la sur un autre pour les intervertir ou ajoutez une image à un emplacement vide. Réglez le cadrage et le zoom de chaque écran avant de valider.
+
+Le paquet contient les rendus des studios, les décors, les polices et la [documentation hors ligne](public/docs/overview.md). Pour composer un trio en ligne de commande, passez les captures dans l’ordre MacBook Pro, iPad et iPhone.
+
+```sh
+pnpm add -D screenmat
+pnpm exec screenmat desktop.png tablet.png phone.png --frame patio --out trio.webp
+```
+
+Pour régler chaque cadrage ou masque, enregistrez [l’exemple de studio](public/docs/scene.md#3d-studios) dans `scene.json`, puis lancez `pnpm exec screenmat --spec scene.json`. La même scène fonctionne avec `render()` de `screenmat/node` et l’outil MCP `screenmat_render`.
+
 ## Lancer le projet en local
 
 Il faut **Node.js 24 ou plus** et **pnpm 10**.

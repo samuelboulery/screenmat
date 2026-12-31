@@ -1,8 +1,14 @@
+import { TEXT_FAMILIES } from './text.ts'
+import { renderStage, stageMatrix } from './mockups/stages.ts'
+import { project } from './mockups/projection.ts'
+import { isMockup } from './mockups/geometry.ts'
+import { renderMockup } from './mockups/render.ts'
+import { renderRedactions } from './redact.ts'
 import type { Point } from './annotate.ts'
 import { css, hexToRgb, luminance, withLuminance, type Rgb } from './color.ts'
 import type { Geometry, WindowBox } from './render.ts'
 import { frameBezel, frameRadius, frameUnit, screenRect, sourceRect, type ScreenRect } from './screen.ts'
-import type { IslandSide, Palette, Pan, Settings } from '../types.ts'
+import type { Annotation, IslandSide, Palette, Pan, Settings, Shot } from '../types.ts'
 
 /* Toutes ces constantes sont des fractions de la LARGEUR DE LA FENÊTRE, mesurées
    sur les captures de référence (fenêtre de 1382 px dans un canvas de 1600). */
@@ -26,7 +32,7 @@ const MACBOOK_NOTCH_HEIGHT = 0.016
 const IPHONE_ISLAND_WIDTH = 0.3
 const IPHONE_ISLAND_HEIGHT = 0.055
 
-const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+const MONO = TEXT_FAMILIES.mono
 
 /** Au-dessus, le screenshot est clair et appelle un chrome clair. */
 const LIGHT_THRESHOLD = 0.5
@@ -67,25 +73,21 @@ export type Matrix = readonly [number, number, number, number, number, number]
 
 export const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
 
-/**
- * Rotation Y d'une fenêtre, sous forme de matrice. Approximation affine —
- * compression horizontale plus cisaillement vertical — plutôt qu'un vrai
- * mapping projectif : aux angles utilisés (±16°) l'illusion tient, et une
- * matrice reste homothétique à l'export, ce qu'un découpage en bandes ne
- * garantirait pas.
- *
- * Seule description de cette rotation : `windowTransform` l'applique au
- * contexte, la preview l'inverse pour retrouver le point sous le curseur.
- */
+/** Une seule matrice pour le dessin, les poignées et le pointeur. Les
+ *  maquettes ont une pose 3D, les quatre cadres historiques conservent
+ *  exactement leur cisaillement. */
 export function windowMatrix(box: WindowBox): Matrix {
-  if (box.rotateY === 0) return IDENTITY
-
-  const radians = (box.rotateY * Math.PI) / 180
+  if (box.stage) return stageMatrix(box, box.stage)
+  if (!box.rotateY && !box.pose?.rotateX && !box.pose?.rotateZ) return IDENTITY
   const cx = box.x + box.width / 2
+  const cy = box.y + box.height / 2
+  if (box.pose) {
+    const { a, b, c, d } = project({ ...box.pose, rotateY: box.rotateY })
+    return [a, b, c, d, cx - a * cx - c * cy, cy - b * cx - d * cy]
+  }
+  const radians = (box.rotateY * Math.PI) / 180
   const a = Math.cos(radians)
   const b = Math.sin(radians) * SKEW
-
-  // translate(cx, cy) · [a b 0 1 0 0] · translate(-cx, -cy)
   return [a, b, 0, 1, cx - a * cx, -b * cx]
 }
 
@@ -96,7 +98,7 @@ export function applyMatrix(m: Matrix, point: Point): Point {
   }
 }
 
-/** Inverse d'une matrice affine. `det` ne s'annule pas : `a = cos(±16°)`. */
+/** Inverse d'une matrice affine. */
 export function invertMatrix(m: Matrix): Matrix {
   const det = m[0] * m[3] - m[1] * m[2]
   if (Math.abs(det) < 1e-12) return IDENTITY
@@ -111,15 +113,15 @@ export function invertMatrix(m: Matrix): Matrix {
   ]
 }
 
-/** Applique la rotation Y d'une fenêtre au contexte. */
+/** Applique la pose d'une fenêtre au contexte. */
 export function windowTransform(ctx: CanvasRenderingContext2D, box: WindowBox): void {
-  if (box.rotateY === 0) return
   const m = windowMatrix(box)
+  if (m === IDENTITY) return
   ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5])
 }
 
-/** Chemin de la fenêtre. Exporté : la redaction en a besoin pour se clipper. */
-export function windowPath(
+/** Chemin de la fenêtre. */
+function windowPath(
   ctx: CanvasRenderingContext2D,
   box: WindowBox,
   radius: number,
@@ -137,11 +139,23 @@ export function renderFrame(
   ctx: CanvasRenderingContext2D,
   box: WindowBox,
   geometry: Geometry,
-  image: HTMLImageElement,
-  palette: Palette,
+  shot: Shot,
   settings: Settings,
-  pan?: Pan,
+  layers: readonly Annotation[],
+  stageImage?: HTMLImageElement,
 ): void {
+  const { image, palette, pan } = shot
+  const screen = screenRect(box, geometry, settings, image, pan)
+  const redact = () => renderRedactions(ctx, box, screen, image, layers, pan)
+
+  // Un même clip reçoit capture et floutages avant les optiques et l'éclairage.
+  const content = () => {
+    drawScreenshot(ctx, screen, image, pan)
+    redact()
+  }
+  if (box.stage) return renderStage(ctx, box, box.stage, stageImage, content)
+  if (isMockup(settings.frame)) return renderMockup(ctx, box, settings.frame, settings, content)
+
   const chrome = chromeColors(palette, settings.theme)
   const radius = frameRadius(box, geometry, settings)
   const shell = settings.frame === 'macbook' || settings.frame === 'iphone'
@@ -161,8 +175,6 @@ export function renderFrame(
   windowPath(ctx, box, radius)
   ctx.clip()
 
-  const screen = screenRect(box, geometry, settings)
-
   if (settings.frame === 'macbook' || settings.frame === 'iphone') {
     drawDeviceShell(ctx, box, screen, radius, image, settings.frame, settings.islandSide, pan)
   } else {
@@ -172,6 +184,7 @@ export function renderFrame(
     }
   }
 
+  redact()
   ctx.restore()
 }
 

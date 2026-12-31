@@ -5,8 +5,10 @@ import { AddIcon, ExpandedIcon, JsonIcon, PickFileIcon, StylesIcon, UpdateStyleI
 import { Button, MonoLabel, Row, buttonClass } from './ui.tsx'
 import { useWallpaper } from '../hooks/useWallpaper.ts'
 import { m } from '../lib/i18n/index.ts'
+import { reanchorShots, studioShots, type View } from '../lib/anchor.ts'
+import { flatten } from '../lib/tree.ts'
 import { BASE_WIDTH, renderScene } from '../lib/render.ts'
-import { isWallpaper } from '../lib/wallpapers.ts'
+import { fillsCanvas, isMultiStage, isStage, isWallpaper } from '../lib/wallpapers.ts'
 import type { Scene, Style } from '../types.ts'
 
 /** Largeur de la miniature, en pixels CSS. */
@@ -19,16 +21,15 @@ const THUMB = 56
  */
 const warn = (message: string) => console.warn('[styles] vignette de fond impossible', message)
 
-function StyleThumb({ scene, style }: { scene: Scene; style: Style }) {
+function StyleThumb({ scene, style, view }: { scene: Scene; style: Style; view: View }) {
   const ref = useRef<HTMLCanvasElement>(null)
 
-  // Ce qui change la miniature, et rien d'autre : un calque déplacé ne la
-  // redessine pas, et elle ne montre pas les calques.
   const shot = scene.shots[0]
   const { palette, composition } = scene
   // Le fond macOS du style, pas celui de la scène en cours : sa vignette suffit
   // à une miniature de 56 px.
-  const wallpaper = useWallpaper(style.settings.background, 'thumb', warn)
+  const stage = useWallpaper(isStage(style.settings.frame) ? style.settings.frame : 'mesh', 'thumb', warn)
+  const wallpaper = useWallpaper(fillsCanvas(style.settings, 'single') ? 'mesh' : style.settings.background, 'thumb', warn)
   // Quand la scène porte un fond macOS, son image n'est pas l'image perso : un
   // style au fond `image` n'a alors rien à montrer, plutôt que le mauvais fond.
   const backgroundImage = isWallpaper(style.settings.background)
@@ -40,12 +41,19 @@ function StyleThumb({ scene, style }: { scene: Scene; style: Style }) {
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')
     if (!ctx || !shot) return
+    const inputs = isMultiStage(style.settings.frame) ? studioShots(view.order, style.settings.frame, view.screens) : [shot]
+    // Un aperçu de style garde les masques, recalés pour chaque vitre.
+    const masked = inputs.map(item => ({
+      ...item,
+      layers: flatten(item.layers, { skipHidden: true }).filter(layer => layer.kind === 'redaction'),
+    }))
     const thumb: Scene = {
-      shots: [{ ...shot, layers: [] }],
-      palette,
+      shots: reanchorShots(masked, view, { ...view, settings: style.settings, members: null }),
+      palette: inputs[0]?.palette ?? palette,
       settings: style.settings,
       composition: { ...composition, layout: 'single' },
       backgroundImage,
+      stageImage: stage ?? undefined,
     }
     try {
       renderScene(ctx, thumb, (THUMB * devicePixelRatio) / BASE_WIDTH)
@@ -53,7 +61,7 @@ function StyleThumb({ scene, style }: { scene: Scene; style: Style }) {
       // Un fond `image` sans image chargée : la case reste vide, le style marche.
       console.warn('[styles] miniature impossible', style.name, error)
     }
-  }, [shot?.image, palette, composition, backgroundImage, style])
+  }, [shot, palette, composition, backgroundImage, stage, style, view])
 
   return <canvas ref={ref} aria-hidden className="w-14 shrink-0 rounded-xs bg-sunken" />
 }
@@ -63,6 +71,7 @@ type StylesMenuProps = {
   active: Style | null
   /** La scène en cours, pour les miniatures. */
   scene: Scene
+  view: View
   onApply: (id: string) => void
   onSave: () => void
   onUpdate: () => void
@@ -80,6 +89,7 @@ export default function StylesMenu({
   styles,
   active,
   scene,
+  view,
   onApply,
   onSave,
   onUpdate,
@@ -117,7 +127,7 @@ export default function StylesMenu({
                     close()
                   }}
                 >
-                  {masked ? <ShotThumbnail shot={shot} /> : <StyleThumb scene={scene} style={style} />}
+                  {masked ? <ShotThumbnail shot={shot} /> : <StyleThumb scene={scene} style={style} view={view} />}
                   <span className="t-ui truncate">{style.name}</span>
                 </Row>
               ))}

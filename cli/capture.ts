@@ -105,16 +105,14 @@ export function parseCaptureOptions(raw: unknown): ResolvedCapture {
  *  capturer son serveur de dev est le premier usage, sur la machine de celui
  *  qui lance la commande. */
 export function captureTarget(url: string): URL {
-  // L'URL voyage en argument de ligne de commande : une URL géante y échouerait
-  // (E2BIG) avec un message qui ne dirait rien.
-  if (url.length > 2048) reject('url', 'une URL de 2048 caractères au plus', `${url.slice(0, 60)}…`)
+  if (url.length > 2048) throw new Error('`url` attend 2048 caractères au plus')
   let parsed: URL
   try {
     parsed = new URL(url)
   } catch {
-    return reject('url', 'une URL http(s)', url)
+    throw new Error('Expected an http(s) URL')
   }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') reject('url', 'une URL http(s)', url)
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Expected an http(s) URL')
   return parsed
 }
 
@@ -224,7 +222,7 @@ const MAX_PNG = 128 * 1024 * 1024
 
 /**
  * Ce que l'appelant lit quand l'enfant échoue. Jamais la ligne de commande
- * d'`execFile` : elle recopie la requête JSON sans rien expliquer. stderr
+ * d'`execFile` : elle ne renseigne pas sur l'échec de la navigation. stderr
  * peut commencer par un avertissement de Node — la dernière ligne est celle
  * de l'enfant.
  */
@@ -234,7 +232,7 @@ export function explainFailure(error: ExecFileException, stderr: string): string
   }
   if (error.killed) return `délai de ${PROCESS_TIMEOUT / 1000} s dépassé, capture abandonnée`
   const lines = stderr.split('\n').map((line) => line.trim()).filter(Boolean)
-  return lines.at(-1) ?? `le processus de capture a échoué (code ${String(error.code)})`
+  return lines.at(-1)?.replace(/https?:\/\/\S+/gi, '[URL]') ?? `le processus de capture a échoué (code ${String(error.code)})`
 }
 
 /** Une capture à la fois : un modèle qui en lance dix en parallèle ouvrirait
@@ -252,7 +250,7 @@ let queue: Promise<unknown> = Promise.resolve()
 export async function capture(url: string, options?: CaptureOptions): Promise<Buffer> {
   const target = captureTarget(url).href
   const request = JSON.stringify({ url: target, options: parseCaptureOptions(options) })
-  const run = queue.then(() => spawnCapture(target, request))
+  const run = queue.then(() => spawnCapture(new URL(target).origin + '/', request))
   // La file n'attend que la fin de la capture précédente, réussie ou non ;
   // l'erreur, elle, revient à l'appelant par `run`.
   queue = run.catch(() => undefined)
@@ -261,14 +259,16 @@ export async function capture(url: string, options?: CaptureOptions): Promise<Bu
 
 function spawnCapture(target: string, request: string): Promise<Buffer> {
   return new Promise((resolve, fail) => {
-    execFile(
+    const child = execFile(
       process.execPath,
-      [CHILD, request],
+      [CHILD],
       { encoding: 'buffer', maxBuffer: MAX_PNG, timeout: PROCESS_TIMEOUT },
       (error, stdout, stderr) => {
         if (!error) return resolve(stdout)
         fail(new Error(`Impossible de capturer ${target} : ${explainFailure(error, stderr.toString())}`))
       },
     )
+    child.stdin?.on('error', fail)
+    child.stdin?.end(request)
   })
 }

@@ -7,8 +7,8 @@ export function hasRedaction(shot: Shot) {
 }
 
 /** Ne jamais laisser un détail masqué visible dans la miniature de travail. */
-export default function ShotThumbnail({ shot }: { shot: Shot }) {
+export default function ShotThumbnail({ shot, className }: { shot: Shot; className?: string }) {
   return hasRedaction(shot)
-    ? <span className="censored" aria-hidden="true"><LockedIcon /></span>
-    : <img src={shot.image.src} alt="" className="shrink-0 rounded-xs object-cover" />
+    ? <span className={`censored ${className ?? ''}`} aria-hidden="true"><LockedIcon /></span>
+    : <img src={shot.image.src} alt="" draggable={false} className={className ?? 'shrink-0 rounded-xs object-cover'} />
 }

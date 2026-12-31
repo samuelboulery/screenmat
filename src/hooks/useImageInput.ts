@@ -65,6 +65,7 @@ export function useImageInput(onImages: (images: HTMLImageElement[], files: File
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
       const target = event.target
       // Ne pas voler le collage d'un champ de saisie (l'URL, par exemple).
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
@@ -130,7 +131,7 @@ export function useImageInput(onImages: (images: HTMLImageElement[], files: File
     dropHandlers: {
       onDragOver: (event) => {
         event.preventDefault()
-        setDragging(true)
+        if (!document.querySelector('dialog[open]')) setDragging(true)
       },
       onDragLeave: (event) => {
         event.preventDefault()
@@ -139,6 +140,7 @@ export function useImageInput(onImages: (images: HTMLImageElement[], files: File
       onDrop: (event) => {
         event.preventDefault()
         setDragging(false)
+        if (document.querySelector('dialog[open]')) return
         void accept(pickImages(event.dataTransfer?.items ?? null))
       },
     },

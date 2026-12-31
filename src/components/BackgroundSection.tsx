@@ -5,7 +5,7 @@ import { DashedTile, MonoLabel, Section, Segmented, Slider } from './ui.tsx'
 import { DITHERS, isDither } from '../lib/dithered.ts'
 import { m } from '../lib/i18n/index.ts'
 import { SERIES, seriesOf, type Series } from '../lib/series.ts'
-import { isWallpaper } from '../lib/wallpapers.ts'
+import { isPhoto, isWallpaper } from '../lib/wallpapers.ts'
 import type { Palette, Settings } from '../types.ts'
 
 /* Le fond et ses formes : la moitié la plus longue de l'inspecteur, sortie du
@@ -14,7 +14,7 @@ import type { Palette, Settings } from '../types.ts'
    s'affiche pas. `paintBackground` (`lib/background.ts`) dit lequel lit quoi. */
 
 /* L'ordre des onglets ; libellés et infobulles se lisent au rendu. */
-const SERIES_ORDER: readonly Series[] = ['screenshot', 'dither', 'macos', 'windows']
+const SERIES_ORDER: readonly Series[] = ['screenshot', 'dither', 'macos', 'windows', 'photo']
 
 type BackgroundSectionProps = {
   settings: Settings
@@ -48,15 +48,15 @@ export default function BackgroundSection({
           options={SERIES_ORDER.map((value) => ({ value, ...m.inspector.background.series[value] }))}
           value={series}
           onPick={(next) => onChange({ background: SERIES[next][0] })}
-          // Quatre séries ne tiennent pas sur une ligne de l'inspecteur : deux par deux.
-          className="grid! w-full grid-cols-2"
+          // La série photo occupe la dernière ligne.
+          className="grid! w-full grid-cols-2 [&>button:last-child]:col-span-2"
         />
         <div className="grid grid-cols-5 gap-1.5">
           {SERIES[series].map((variant) => (
             <BackgroundThumb
               key={variant}
               kind={variant}
-              label={variant}
+              label={isPhoto(variant) ? m.inspector.mockup.photos[variant] : variant}
               palette={colors}
               settings={settings}
               active={kind === variant}

@@ -37,15 +37,16 @@ the installed Google Chrome, or `pnpm exec playwright-core install chromium`.
 
 ## Writing safely
 
-The CLI and the MCP server are not the same trust boundary. On the command line
-`--out` writes where you said, because that is what a CLI is for. Over MCP a
-remote model picks the path, and a mistake there would clobber a file nobody
-pointed at. So:
+Run the server with a trusted client and a dedicated, existing `SCREENMAT_OUT`
+directory. The write guard restricts outputs. Input paths still use the server
+account's read permissions. URL capture can reach local services. Review
+requested files and URLs before authorising a client to use these tools.
 
 - **A single write root.** `SCREENMAT_OUT` if set, otherwise the directory of the
   first shot's `input`. An `output` that resolves outside it fails the call, and
-  nothing is written. Absolute paths and `../..` are both caught: the path is
-  normalised before the comparison.
+  nothing is written. For URL capture the default is the working directory.
+  Screenmat checks the physical parent directory and rejects redirected
+  subdirectories, hidden path segments and parent traversal.
 - **Nothing is ever overwritten.** The file is opened with `wx`; if it exists,
   the server tries `-2`, `-3`, and so on, up to 100.
 - **The written path is returned.** It may differ from the one requested, and
@@ -55,7 +56,9 @@ pointed at. So:
 
 ## screenmat_render
 
-Renders one or more screenshots and writes a file.
+Renders one or more screenshots and writes a file. The top-level schema is
+strict. Place each mask in `shots[i].layers`. The server sets the extension
+to the encoded format and requests owner-only permissions on new files.
 
 | Parameter | Type | Notes |
 | --- | --- | --- |
@@ -63,13 +66,20 @@ Renders one or more screenshots and writes a file.
 | `output` | string | Optional. Default `<input>-screenmat.<format>`, resolved under the write root. |
 | `style` | string | Optional. A name from `screenmat_list_styles`. |
 | `settings` | object | Optional. See below. |
-| `composition` | object | Optional. `{ layout, spread? }`. No effect on a single shot. |
+| `composition` | object | Optional. `{ layout, spread?, columns?, offsetY? }`. No effect on a single shot. |
 | `scale` | `1` \| `2` \| `3` | Optional, default `2`. |
 
-`settings` accepts `frame`, `ratio`, `padding`, `radius`, `rotateY`, `titleBar`,
-`deviceRatio`, `screenRatio`, `islandSide`, `background`, `theme`, `url`, `shadow`, `grain`, `seed`, `format` — the same
+`settings` accepts `frame`, `ratio`, `padding`, `radius`, `rotateX`, `rotateY`, `rotateZ`, `orientation`, `mockupFit`, `titleBar`,
+`deviceRatio`, `screenRatio`, `islandSide`, `finish`, `lighting`, `background`, `theme`, `url`, `shadow`, `grain`, `seed`, `format` — the same
 values and bounds as the [CLI flags](#cli-options). `composition.layout` is one
 of `single`, `stack`, `side`, `tilt3d`, and `spread` runs 0 to 1.
+
+For `duet` and `tandem`, send exactly two shots, the MacBook Pro or iPad first
+and the iPhone second. For `patio`, `canopy` and `signal`, send exactly three
+shots in the order MacBook Pro, iPad, iPhone. Each shot can have its own layers
+and pan. Run `screenmat_inspect` on each image and use the top-level `screen`
+and `source` for the first input, the fields under `tablet` for the middle
+image in a trio and those under `phone` for the last.
 
 A `Layer` is a subset of the [scene layer](#scene-layers):
 
@@ -117,8 +127,9 @@ height of the title bar.
 | Parameter | Type | Notes |
 | --- | --- | --- |
 | `input` | string | Required. Path to the screenshot. |
-| `settings` | object | Optional: `frame`, `ratio`, `padding`, `radius`, `rotateY`, `titleBar`, `deviceRatio`, `screenRatio`. |
-| `pan` | `{ x?, y? }` | Optional, 0 to 1 per axis. The same `pan` as the shot you will render. |
+| `style` | string | Optional. The same saved style name as in `screenmat_render`. |
+| `settings` | object | Optional: `frame`, `ratio`, `padding`, `radius`, `rotateX`, `rotateY`, `rotateZ`, `orientation`, `mockupFit`, `titleBar`, `deviceRatio`, `screenRatio`. |
+| `pan` | `{ x?, y?, zoom?, fit? }` | Optional, 0 to 1 per axis. For mockups, use zoom from 1 to 3 and fit `cover` or `contain`. Pass the same `pan` as the shot you will render. |
 
 Only geometry settings are accepted here — those are the ones that move the
 screenshot inside its window. Grain, seed or format would not change the answer,

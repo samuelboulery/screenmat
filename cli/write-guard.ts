@@ -7,8 +7,8 @@
  * commande. Côté MCP, c'est un modèle distant qui choisit le chemin, et une
  * erreur de sa part écraserait un fichier que personne ne lui a désigné.
  */
-import { writeFile } from 'node:fs/promises'
-import { dirname, resolve, sep } from 'node:path'
+import { realpath, writeFile } from 'node:fs/promises'
+import { basename, dirname, relative, resolve, sep } from 'node:path'
 
 /**
  * Le dossier sous lequel le serveur accepte d'écrire. Par défaut celui du
@@ -73,7 +73,7 @@ export async function writeNew(path: string, data: Uint8Array): Promise<string> 
   for (let n = 1; n <= MAX_SUFFIX; n++) {
     const candidate = n === 1 ? path : `${stem}-${n}${extension}`
     try {
-      await writeFile(candidate, data, { flag: 'wx' })
+      await writeFile(candidate, data, { flag: 'wx', mode: 0o600 })
       return candidate
     } catch (cause) {
       if ((cause as NodeJS.ErrnoException).code !== 'EEXIST') throw cause
@@ -81,4 +81,17 @@ export async function writeNew(path: string, data: Uint8Array): Promise<string> 
   }
 
   throw new Error(`${MAX_SUFFIX} fichiers existent déjà sous ${path} — en supprimer, ou passer un autre \`output\`.`)
+}
+
+/** Refuser un sous-dossier redirigé par lien symbolique. La racine elle-même
+ *  peut être un alias système, comme /var sur macOS. */
+export async function writeUnder(root: string, wanted: string, data: Uint8Array): Promise<string> {
+  const target = resolveUnder(root, wanted)
+  const parent = dirname(target)
+  const [base, directory] = await Promise.all([realpath(root), realpath(parent)])
+  if (directory !== resolveUnder(base, relative(root, parent))) {
+    throw new Error('Output directory must not contain a symbolic link')
+  }
+  const created = await writeNew(resolve(directory, basename(target)), data)
+  return resolve(parent, basename(created))
 }

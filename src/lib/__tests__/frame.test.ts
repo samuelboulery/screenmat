@@ -40,11 +40,12 @@ describe('chromeColors', () => {
 })
 
 describe('screenRect', () => {
+  const image = { naturalWidth: 1400, naturalHeight: 900 }
   /** Le rectangle du screenshot pour un cadre donné, avec l'image de référence. */
   const rect = (patch: Partial<Settings>) => {
     const settings = { ...DEFAULT_SETTINGS, ...patch }
     const geometry = computeGeometry(1400, 900, settings)
-    return { screen: screenRect(geometry.window, geometry, settings), geometry }
+    return { screen: screenRect(geometry.window, geometry, settings, image), geometry }
   }
 
   it('descend le screenshot sous la barre de titre du cadre navigateur', () => {
@@ -86,8 +87,8 @@ describe('screenRect', () => {
     const settings = { ...DEFAULT_SETTINGS, frame: 'macbook' as const }
     const one = computeGeometry(1400, 900, settings, 1)
     const three = computeGeometry(1400, 900, settings, 3)
-    const a = screenRect(one.window, one, settings)
-    const b = screenRect(three.window, three, settings)
+    const a = screenRect(one.window, one, settings, image)
+    const b = screenRect(three.window, three, settings, image)
     expect(b.width / a.width).toBeCloseTo(3, 3)
     expect(b.height / a.height).toBeCloseTo(3, 3)
   })

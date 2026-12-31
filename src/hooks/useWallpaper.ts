@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { m } from '../lib/i18n/index.ts'
 import { loadWallpaper, loadedWallpaper } from '../lib/image.ts'
-import { isWallpaper } from '../lib/wallpapers.ts'
-import type { BackgroundKind } from '../types.ts'
+import { isStage, isWallpaper } from '../lib/wallpapers.ts'
+import type { BackgroundKind, Stage } from '../types.ts'
 
 /**
  * L'image d'un fond d'écran, chargée à la demande ; `null` pour tout autre fond,
@@ -11,7 +11,7 @@ import type { BackgroundKind } from '../types.ts'
  * muet.
  */
 export function useWallpaper(
-  kind: BackgroundKind,
+  kind: BackgroundKind | Stage,
   size: 'full' | 'thumb',
   onError: (message: string) => void,
 ): HTMLImageElement | null {
@@ -19,10 +19,10 @@ export function useWallpaper(
   // déjà vu revient dans la frame même. L'état ne sert qu'à redemander un rendu
   // quand le chargement aboutit.
   const [, setArrived] = useState(0)
-  const image = isWallpaper(kind) ? loadedWallpaper(kind, size) : undefined
+  const image = isWallpaper(kind) || isStage(kind) ? loadedWallpaper(kind, size) : undefined
 
   useEffect(() => {
-    if (!isWallpaper(kind) || image) return
+    if ((!isWallpaper(kind) && !isStage(kind)) || image) return
     // Un fond quitté avant d'arriver n'a plus personne à prévenir.
     let stale = false
     loadWallpaper(kind, size).then(

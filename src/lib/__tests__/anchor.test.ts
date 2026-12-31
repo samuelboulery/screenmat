@@ -68,6 +68,9 @@ describe('imageRect', () => {
 describe('reanchorShots', () => {
   const cases: Array<[string, Partial<Settings>, Partial<Settings>]> = [
     ['un changement de cadre', { frame: 'none' }, { frame: 'iphone' }],
+    ['le passage du téléphone à l’écran sur pied', { frame: 'pixel' }, { frame: 'studio' }],
+    ['le passage au livre sous la caméra du studio', { frame: 'iphone-pro' }, { frame: 'folio' }],
+    ['l’ajustement sous l’encoche', { frame: 'iphone-pro' }, { frame: 'iphone-pro', mockupFit: 'contain' }],
     ['la barre de titre', { frame: 'browser', titleBar: false }, { frame: 'browser', titleBar: true }],
     ['le ratio d’appareil', { frame: 'macbook' }, { frame: 'macbook', deviceRatio: true }],
     ['le ratio d’écran', { frame: 'none' }, { frame: 'none', screenRatio: '1:1' }],
@@ -159,7 +162,7 @@ describe('panShot', () => {
     const locked = settings({ frame: 'none', screenRatio: '1:1' })
     const layer = redactionOver(TALL, locked, 300, 800, 200, 120)
     const geometry = computeGeometry(900, 1950, locked)
-    const travel = panTravel(geometry.window, screenRect(geometry.window, geometry, locked), TALL)
+    const travel = panTravel(geometry.window, screenRect(geometry.window, geometry, locked, TALL), TALL)
 
     const moved = panShot(shot('a', TALL, { layers: [layer] }), { x: 0.5, y: 0.1 }, travel)
 

@@ -18,9 +18,9 @@ const HANDOFF_ID = 'pending'
 /** Au-delà, on prévient et on propose une purge des plus anciens. */
 export const QUOTA_WARNING_BYTES = 500 * 1024 * 1024
 
-/** Ce qu'on liste : tout sauf les deux blobs. */
-export type HistoryMeta = Omit<HistoryEntry, 'blob' | 'source'>
-export type HistoryBlobs = { blob: Blob; source: Blob }
+/** Seule la réouverture charge les images et les calques du studio. */
+export type HistoryBlobs = Pick<HistoryEntry, 'blob' | 'source' | 'studio'>
+export type HistoryMeta = Omit<HistoryEntry, keyof HistoryBlobs>
 
 let connection: Promise<IDBDatabase> | null = null
 
@@ -124,24 +124,46 @@ export async function listHistory(count = 40, before?: number): Promise<HistoryM
   })
 }
 
-export function getHistoryBlobs(id: string): Promise<HistoryBlobs | undefined> {
-  return run<(HistoryBlobs & { id: string }) | undefined>(BLOBS, 'readonly', (store) =>
-    store.get(id),
-  )
+export async function getHistoryBlobs(id: string): Promise<HistoryBlobs | undefined> {
+  // Les premiers duos rangeaient la seconde source dans « duo.phone ».
+  type Legacy = { phone: Blob; shots: NonNullable<HistoryBlobs['studio']>['shots'] }
+  const data = await run<(HistoryBlobs & { duo?: Legacy }) | undefined>(BLOBS, 'readonly', store => store.get(id))
+  if (!data?.duo || data.studio) return data
+  return { ...data, studio: { others: [data.duo.phone], shots: data.duo.shots } }
 }
 
-export async function putHistory(entry: HistoryEntry): Promise<void> {
-  const { blob, source, ...meta } = entry
-  await run(HISTORY, 'readwrite', (store) => store.put(meta))
-  await run(BLOBS, 'readwrite', (store) => store.put({ id: entry.id, blob, source }))
+/** En cas de quota dépassé, la fiche et toutes ses sources restent solidaires. */
+async function updateHistory(write: (meta: IDBObjectStore, blobs: IDBObjectStore) => void): Promise<void> {
+  const db = await openDb()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([HISTORY, BLOBS], 'readwrite')
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? new Error(m.messages.storage.failed(HISTORY)))
+    try {
+      write(tx.objectStore(HISTORY), tx.objectStore(BLOBS))
+    } catch (error) {
+      tx.abort()
+      reject(error)
+    }
+  })
 }
 
-export async function deleteHistory(id: string): Promise<void> {
-  await run(HISTORY, 'readwrite', (store) => store.delete(id))
-  await run(BLOBS, 'readwrite', (store) => store.delete(id))
+export function putHistory(entry: HistoryEntry): Promise<void> {
+  const { blob, source, studio, ...meta } = entry
+  return updateHistory((history, blobs) => {
+    history.put(meta)
+    blobs.put({ id: entry.id, blob, source, studio })
+  })
 }
 
-/** Poids cumulé déclaré des rendus. Suffisant pour l'avertissement de quota.
+export function deleteHistory(id: string): Promise<void> {
+  return updateHistory((history, blobs) => {
+    history.delete(id)
+    blobs.delete(id)
+  })
+}
+
+/** Poids des rendus et sources. Les anciens exports ne comptent que le rendu. Suffisant pour l'avertissement de quota.
  *
  *  ponytail: `getAll()` désérialise aussi les vignettes, qui vivent dans la même
  *  fiche — quelques mégaoctets de base64 pour faire une somme. IndexedDB ne sait
@@ -149,7 +171,7 @@ export async function deleteHistory(id: string): Promise<void> {
  *  ce qui est une migration de schéma, pas un réglage. */
 export async function historyBytes(): Promise<number> {
   const all = await run<HistoryMeta[]>(HISTORY, 'readonly', (store) => store.getAll())
-  return all.reduce((total, entry) => total + entry.bytes, 0)
+  return all.reduce((total, entry) => total + (entry.storedBytes ?? entry.bytes), 0)
 }
 
 export async function countHistory(): Promise<number> {
@@ -161,13 +183,13 @@ export async function purgeOldest(targetBytes = QUOTA_WARNING_BYTES): Promise<nu
   const all = await run<HistoryMeta[]>(HISTORY, 'readonly', (store) => store.getAll())
   const sorted = [...all].sort((a, b) => a.createdAt - b.createdAt)
 
-  let total = sorted.reduce((sum, entry) => sum + entry.bytes, 0)
+  let total = sorted.reduce((sum, entry) => sum + (entry.storedBytes ?? entry.bytes), 0)
   let removed = 0
 
   for (const entry of sorted) {
     if (total <= targetBytes) break
     await deleteHistory(entry.id)
-    total -= entry.bytes
+    total -= (entry.storedBytes ?? entry.bytes)
     removed += 1
   }
 

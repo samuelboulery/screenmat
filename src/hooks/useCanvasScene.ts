@@ -48,6 +48,10 @@ function sameGeometry(a: Geometry | null, b: Geometry | null): boolean {
       box.width === other.width &&
       box.height === other.height &&
       box.rotateY === other.rotateY &&
+      box.stage === other.stage &&
+      box.pose?.opening === other.pose?.opening &&
+      box.pose?.rotateX === other.pose?.rotateX &&
+      box.pose?.rotateZ === other.pose?.rotateZ &&
       box.shot === other.shot
     )
   })

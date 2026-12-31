@@ -207,14 +207,15 @@ describe('computeGeometry — compositions multi-shot', () => {
       composition({ layout: 'side' }),
       [{ scale: 0.5, dx: 0, dy: 0 }, DEFAULT_PLACEMENT],
     )
+    const image = { naturalWidth: 1440, naturalHeight: 900 }
     const small = g.windows.find((box) => box.shot === 0)!
     const full = g.windows.find((box) => box.shot === 1)!
     const s = settings({ frame: 'browser', titleBar: true })
 
     // `screenRect` reste la source unique : c'est elle qu'on interroge, pas une
     // trigonométrie reposée dans le test.
-    expect(screenRect(small, g, s).y - small.y).toBeCloseTo(
-      (screenRect(full, g, s).y - full.y) / 2,
+    expect(screenRect(small, g, s, image).y - small.y).toBeCloseTo(
+      (screenRect(full, g, s, image).y - full.y) / 2,
       6,
     )
     expect(frameRadius(small, g, s)).toBeCloseTo(frameRadius(full, g, s) / 2, 6)

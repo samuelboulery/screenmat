@@ -6,6 +6,7 @@ import Preview from './Preview.tsx'
 import ToolRail from './ToolRail.tsx'
 import type { EditorScreenProps } from './EditorScreen.tsx'
 import { m } from '../lib/i18n/index.ts'
+import { fillsCanvas, isMultiStage } from '../lib/wallpapers.ts'
 import { seriesOf } from '../lib/series.ts'
 import type { Tool } from '../lib/tools.ts'
 import type { Ratio } from '../types.ts'
@@ -22,15 +23,16 @@ function Strip({ scene, output, onChange }: EditorScreenProps) {
       }}>
         {ratios.map(ratio => <option key={ratio}>{ratio}</option>)}
       </select>
-      <Slider label={m.inspector.common.padding} value={settings.padding}
+      {!fillsCanvas(settings, scene.composition.layout) && <Slider label={m.inspector.common.padding} value={settings.padding}
         display={Math.round(settings.padding * 100) + ' %'} step={0.005} min={0} max={0.2}
-        onInput={padding => onChange({ padding })} />
+        onInput={padding => onChange({ padding })} />}
       {output && <output>{output.width} × {output.height}</output>}
     </div>
   )
 }
 
 function Palette({ mode, scene, onCompose, onChange }: EditorScreenProps) {
+  if (isMultiStage(scene.settings.frame) || fillsCanvas(scene.settings, scene.composition.layout)) return null
   if (mode === 'combined') {
     return (
       <div className="pigments">

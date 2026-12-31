@@ -1,8 +1,9 @@
+import { text } from 'node:stream/consumers'
 /**
  * Le processus qui pilote le navigateur pour `capture()`. Il ne charge jamais
  * `dom-shim.ts` — c'est sa raison d'exister, voir `capture.ts`.
  *
- * Entrée : un JSON `{ url, options }` déjà validé, en premier argument.
+ * Entrée : un JSON `{ url, options }` déjà validé, sur stdin.
  * Sortie : le PNG sur stdout ; en cas d'échec, un message lisible sur stderr
  * et le code 1. Rien d'autre n'est écrit sur stdout.
  */
@@ -97,7 +98,7 @@ async function run(request: CaptureRequest): Promise<Buffer> {
 }
 
 try {
-  process.stdout.write(await run(JSON.parse(process.argv[2] ?? '') as CaptureRequest))
+  process.stdout.write(await run(JSON.parse(await text(process.stdin)) as CaptureRequest))
 } catch (error) {
   process.stderr.write(`${firstLine(error)}\n`)
   process.exitCode = 1

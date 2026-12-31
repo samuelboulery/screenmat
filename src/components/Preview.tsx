@@ -8,6 +8,7 @@ import { COPY_THRESHOLD, marqueeCatch, paintDraft, panStart, type Drag } from '.
 import { applyHandle, resizeGroup, resizeText, scaleLayer, type Handle } from '../lib/handles.ts'
 import { inWindow, layerAt, windowAt, type Target } from '../lib/hit.ts'
 import type { Geometry } from '../lib/render.ts'
+import { isMultiStage } from '../lib/wallpapers.ts'
 import { panTo } from '../lib/screen.ts'
 import { expandSelection, flatten } from '../lib/tree.ts'
 import { pointAt, useCanvasScene, type Inset } from '../hooks/useCanvasScene.ts'
@@ -126,6 +127,7 @@ export default function Preview({
   const targetWindow = (point: Point) => windowAt(scene, geometry, point, selectedShotId)
   const pick = (point: Point) => layerAt(scene, geometry, point)
 
+  const multiStage = isMultiStage(scene.settings.frame)
   const selectedShot = scene.shots.find((shot) => shot.id === selectedShotId) ?? scene.shots[0]
   const selectedBox =
     geometry && selectedShot
@@ -173,6 +175,7 @@ export default function Preview({
     // glisser, le geste s'arrête là plutôt que de tracer ou de sélectionner.
     if (spacePressed && onPan) {
       const target = targetWindow(point)
+      if (target && multiStage && target.shotId !== selectedShotId) onSelect?.(target.shotId, [], false)
       if (target) setDrag(panStart(scene, geometry, target, point))
       return
     }
@@ -198,7 +201,7 @@ export default function Preview({
     // ⌥ + glisser déplace la fenêtre elle-même. Le modificateur n'est pas un
     // luxe : le clic simple trace déjà le rectangle de sélection, et ⇧ comme ⌘
     // servent la sélection additive. ⌥ était le seul encore libre.
-    if (event.altKey && onPlace) {
+    if (event.altKey && onPlace && !multiStage && !(geometry.window.stage && scene.composition.layout === 'single')) {
       const target = targetWindow(point)
       const shot = target ? scene.shots.find((item) => item.id === target.shotId) : null
       if (target && shot) {
@@ -223,23 +226,24 @@ export default function Preview({
     if (tool === 'text' && hit && openText(hit)) return
 
     if (tool === 'select') {
-      const additive = event.shiftKey || event.metaKey || event.ctrlKey
+      const target = hit?.target ?? targetWindow(point)
+      const sameShot = target?.shotId === selectedShot?.id
+      const additive = sameShot && (event.shiftKey || event.metaKey || event.ctrlKey)
 
       if (!hit) {
-        const target = targetWindow(point)
-        if (!additive) onSelect?.(null, [], false)
+        if (!additive) onSelect?.(multiStage && target ? target.shotId : null, [], false)
         if (target) setDrag({ mode: 'marquee', target, from: point, to: point, additive })
         return
       }
 
       onSelect?.(hit.target.shotId, [hit.annotation.id], additive)
 
-      const moving = additive || selectedIds.includes(hit.annotation.id)
+      const moving = sameShot && (additive || selectedIds.includes(hit.annotation.id))
       const chosenIds = moving ? [...new Set([...selectedIds, hit.annotation.id])] : [hit.annotation.id]
       lastPoint.current = point
       setDrag({
         mode: 'move',
-        ids: expandSelection(selectedShot?.layers ?? [], chosenIds),
+        ids: expandSelection(scene.shots.find(shot => shot.id === hit.target.shotId)?.layers ?? [], chosenIds),
         target: hit.target,
         from: point,
         to: point,
@@ -505,7 +509,7 @@ export default function Preview({
         )}
 
         <SelectionLayer
-          multiShot={scene.shots.length > 1}
+          multiShot={!multiStage && scene.shots.length > 1}
           box={selectedBox}
           radius={geometry?.radius ?? 0}
           ratio={ratio}

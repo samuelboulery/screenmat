@@ -31,8 +31,12 @@ the default — speak; it is never overwritten with `undefined`.
 | `--style` | name or path | — | A [saved style](#styles), applied underneath the flags. |
 | `--scale` | `1` `2` `3` | `2` | Export scale. Anything else falls back to `2`. |
 | `--format` | `png` `webp` | `webp` | Falls back to PNG where the WebP encoder is missing. |
-| `--frame` | `browser` `macbook` `iphone` `none` | `none` | |
-| `--background` | `mesh` `gradient` `solid`, a dithered pattern such as `halftone` or `atkinson`, or a macOS or Windows wallpaper such as `tahoe-dark` or `windows-11-dark` | `mesh` | `image` needs a scene file. Full lists: `--help`, or the scene reference. |
+| `--frame` | `browser` `macbook` `iphone` `none` `macbook-pro` `studio` `ipad` `iphone-pro` `pixel` `iphone-se` `print` `poster` `gallery` `podium` `folio` `cards` `vinyl` `portico` `console` `arcade` `nocturne` `parvis` `veil` `rift` `prism` `atelier` `steps` `duet` `tandem` `patio` `canopy` `signal` | `none` | |
+| `--mockup-fit` | `cover` `contain` | `cover` | Fill the display or fit the whole image. |
+| `--orientation` | `auto` `portrait` `landscape` | `auto` | Phone and tablet mockups. |
+| `--finish` | `silver` `graphite` `gold` `cobalt` `sage` `orange` `lilac` | `silver` | The last four colours are for phones and tablets only. |
+| `--lighting` | `neutral` `sun` `blinds` `neon` | `neutral` | Light on the mockup. |
+| `--background` | `mesh` `gradient` `solid`, sets `desk` `loft` `slate` `stone` `museum` `subway`, a dithered pattern such as `halftone` or `atkinson`, or a macOS or Windows wallpaper such as `tahoe-dark` or `windows-11-dark` | `mesh` | `image` needs a scene file. Full lists: `--help`, or the scene reference. |
 | `--ratio` | `auto` `4:3` `1:1` `16:9` `9:16` | `4:3` | |
 | `--theme` | `auto` `light` `dark` | `auto` | Frame chrome, not the background. |
 | `--url` | text | `example.com` | Address bar text, `frame=browser` only. Truncated at 200 characters. |
@@ -41,20 +45,21 @@ the default — speak; it is never overwritten with `undefined`.
 | `--seed` | integer | `1` | Same seed, same background, exactly. |
 | `--shadow` | 0 to 2 | `1` | Multiplier on the artwork's own shadow. |
 | `--grain` | 0 to 1 | `0.35` | Film grain over the background. |
-| `--rotate-y` | −24 to 24 | `0` | Degrees of window tilt. |
+| `--rotate-x` | −55 to 55 | `0` | Phone and tablet tilt. The laptop uses −40 to 0. |
+| `--rotate-z` | −180 to 180 | `0` | Phone and tablet rotation. Prints use ±18°. |
+| `--rotate-y` | −24 to 24 | `0` | Classic frames, phones and tablets. The laptop uses ±22°. |
 | `--no-title-bar` | flag | title bar shown | Removes the window chrome bar. |
 | `--device-ratio` | flag | off | `frame=macbook` or `iphone`: the screen keeps the device ratio (16:10, 19.5:9) and crops the screenshot. |
 | `--screen-ratio` | `auto` `16:10` `16:9` `4:3` `1:1` | `auto` | `frame=browser` or `none`: ratio of the screen. Anything but `auto` crops the screenshot. |
-| `--island-side` | `left` `right` | `left` | `frame=iphone` with a landscape screenshot: the short edge that carries the island. |
+| `--island-side` | `left` `right` | `left` | Camera side for landscape phones and tablet. |
 | `--pan` | `x,y`, each 0 to 1 | `0.5,0.5` | Which part of a cropped screenshot shows: 0 start, 1 end. |
 | `--json` | flag | human line | Machine-readable result on stdout. |
 | `-h, --help` | flag | — | |
 
-Out-of-range numbers are clamped, not rejected: `--padding 5` renders at `0.3`.
-An unknown value for an enumerated flag falls back to the default. What does
-fail: an unknown flag (rejected by `parseArgs`), a `--style` name that does not
-exist, and a `--screen-ratio`, `--island-side` or `--pan` value outside what the
-table lists — see [Errors](#cli-errors).
+Most numeric flags are clamped to the supported range. Unknown flags or
+styles fail the command. Invalid values for `--frame`, `--format`, `--finish`,
+`--lighting`, `--mockup-fit`, `--orientation`, `--screen-ratio`, `--island-side`
+and `--pan` also fail. See [Errors](#cli-errors).
 
 Five settings have no flag, because they are background-tuning dials that a
 command line rarely needs: `blur`, `shapes`, `shapeOpacity`, `saturation` and
@@ -70,13 +75,53 @@ pnpm cli screenshot.png
 pnpm cli shots/*.png --style docs --out-dir ./build/visuals
 
 # A device frame, tilted, at export scale 3.
-pnpm cli app.png --frame iphone --rotate-y -12 --scale 3 --format png
+pnpm cli app.png --frame iphone --rotate-y=-12 --scale 3 --format png
+
+# Keep the entire screenshot clear of the camera.
+pnpm cli app.png --frame iphone-pro --background stone --mockup-fit contain --rotate-z=-13
+
+# A book, a record sleeve, a billboard and a desktop display.
+pnpm cli cover.png --frame folio --mockup-fit contain
+pnpm cli artwork.png --frame vinyl --scale 2
+pnpm cli poster.png --frame portico
+pnpm cli app.png --frame console --mockup-fit contain
+
+# The same laptop in daylight and in a blue-lit interior.
+pnpm cli app.png --frame arcade --mockup-fit contain --out daylight.webp
+pnpm cli app.png --frame nocturne --mockup-fit contain --out night.webp
+
+# A phone in amber light and one on fluted glass.
+pnpm cli mobile.png --frame rift --mockup-fit contain --out amber.webp
+pnpm cli mobile.png --frame prism --out glass.webp
+
+# Landscape and portrait tablets.
+pnpm cli dashboard.png --frame atelier
+pnpm cli editorial.png --frame steps
+
+# A trio or a pair with a different screenshot on each display.
+pnpm cli desktop.png tablet.png phone.png --frame patio --out trio.webp
+pnpm cli desktop.png phone.png --frame duet --out desktop-mobile.webp
+pnpm cli tablet.png phone.png --frame tandem --out tablet-mobile.webp
+
+# A vertical poster and a horizontal suspended print.
+pnpm cli poster.png --frame parvis
+pnpm cli banner.png --frame veil
+
+# Show the keyboard and trackpad.
+pnpm cli app.png --frame macbook-pro --background desk --rotate-x=-16 --rotate-y=20
 ```
 
-Each positional image is rendered in turn and written on its own. `--out` names
-a single file, so pass one image with it; with several images, use `--out-dir`.
+The `duet` and `tandem` frames take exactly two positional images and write one file. Pass the iPhone image second. For `patio`, `canopy` and `signal`, pass exactly three images in the order MacBook Pro, iPad, iPhone. For independent pans and layers use `--spec` with [one shot per display](#scene-3d-studios).
 
-Without either, the file is written to the **current directory** under
+Other frames write each positional image separately. Use `--out` with one image or `--out-dir` with several.
+
+An explicit output extension must match the format. Use `--format png -o out.png`
+for PNG. A batch requires distinct output names. The CLI can replace a previous
+export, and refuses to replace source images or write through an output symlink.
+For a saved style, run `screenmat inspect phone.png --style launch --json` with
+the same style and crop used at render time.
+
+Without either output flag, the file is written to the **current directory** under
 `<basename>-screenmat.<format>` — the input's folder is not reused.
 
 ## Capturing a URL
@@ -151,9 +196,9 @@ pnpm cli inspect screenshot.png --frame browser --json
 ```
 
 The geometry flags apply here too: `--frame`, `--ratio`, `--padding`,
-`--radius`, `--rotate-y`, `--no-title-bar`, `--device-ratio`, `--screen-ratio`
-and `--pan` all move the screenshot inside its window, so pass the same ones you
-will pass to the render.
+`--radius`, `--rotate-x`, `--rotate-y`, `--rotate-z`, `--no-title-bar`,
+`--device-ratio`, `--screen-ratio`, `--mockup-fit`, `--orientation` and `--pan`.
+Pass the same values you will use for rendering.
 
 ## styles
 
@@ -210,6 +255,8 @@ stdout is either the report or the JSON, so a pipeline can read stdout safely.
 | `Impossible de lire <path> : …` | File missing or unreadable. |
 | `Impossible de décoder <path> : …` | Not an image, or an unsupported codec. |
 | `Style « x » introuvable dans <dir> — disponibles : …` | Unknown `--style`. The available names are listed for you. |
+| `--mockup-fit attend …` | Use `cover` or `contain`. |
+| `--orientation attend …` | Use `auto`, `portrait` or `landscape`. |
 | `--screen-ratio attend … — reçu « x »` | `--screen-ratio` outside the listed ratios. |
 | `--island-side attend left ou right — reçu « x »` | `--island-side` is neither `left` nor `right`. |
 | `--pan attend deux nombres…` | `--pan` is not `x,y`. |

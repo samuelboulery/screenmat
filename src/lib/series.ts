@@ -1,15 +1,16 @@
 import { DITHERS, type Dither } from './dithered.ts'
-import { MACOS_WALLPAPERS, WINDOWS_WALLPAPERS } from './wallpapers.ts'
+import { MACOS_WALLPAPERS, PHOTOS, WINDOWS_WALLPAPERS } from './wallpapers.ts'
 import type { BackgroundKind } from '../types.ts'
 
 /** Une famille de fonds, avec ses réglages. Jamais stockée : elle se déduit du
  *  type de fond, pour qu'un style ou une scène n'ait qu'une chose à dire. */
-export type Series = 'screenshot' | 'macos' | 'windows' | 'dither'
+export type Series = 'screenshot' | 'macos' | 'windows' | 'dither' | 'photo'
 
 /** Source unique : l'interface, la validation et la doc lisent cette table. La
  *  première variation d'une série est celle qu'on applique en la choisissant. */
 export const SERIES: Record<Series, readonly BackgroundKind[]> = {
   screenshot: ['mesh', 'gradient', 'solid'],
+  photo: PHOTOS,
   macos: MACOS_WALLPAPERS,
   windows: WINDOWS_WALLPAPERS,
   dither: Object.keys(DITHERS) as Dither[],

@@ -12,11 +12,13 @@
   (`SCREENMAT_OUT`, never overwrites), and the four tools — `screenmat_capture`,
   `screenmat_render`, `screenmat_inspect`, `screenmat_list_styles` — with their
   full parameters.
-- [Node API](/docs/api.md): `render(spec)`, `inspect(input, settings, pan)` and
+- [Node API](/docs/api.md): `render(spec)`, `inspect(input, settings, pan, style)` and
   `capture(url, options)`, their result types, and the errors they throw.
 - [Scene format](/docs/scene.md): the complete serialisable JSON — settings,
   composition, shots, layers, watermark, palette — every field with its default
-  and its bounds, plus how validation clamps rather than rejects.
+  and its bounds. Includes nineteen 3D studios and independent crops.
+  For duet or tandem, supply the main display then iPhone. For patio, canopy
+  or signal, supply MacBook Pro, iPad, iPhone. Attach layers to each shot.
 - [Coordinates](/docs/coordinates.md): the layer coordinate frame. Read this
   before placing any annotation: rects are fractions of the **window width**,
   `y` included, and `w`/`h` are signed.

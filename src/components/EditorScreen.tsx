@@ -1,4 +1,8 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { isMultiStage, studioGroup } from '../lib/wallpapers.ts'
+import { studioSlots } from '../lib/mockups/slots.ts'
+import MockupGallery from './MockupGallery.tsx'
+import type { Snapshot } from '../lib/history.ts'
 import Workspace from './Workspace.tsx'
 import Solo from './Solo.tsx'
 import type { LayersPanelProps } from './LayersPanel.tsx'
@@ -58,6 +62,7 @@ export type EditorScreenProps = {
   onNewSession: () => void
   /** Touches nues de l'édition, à poser sur le canvas — voir `useShortcuts`. */
   onKeys: (event: React.KeyboardEvent) => void
+  onAcceptGallery: (snapshot: Snapshot) => void
   onChange: (patch: Partial<Settings>) => void
   onCompose: (patch: Partial<Composition>) => void
   onPlace: (shotId: string, patch: Partial<Placement>) => void
@@ -89,6 +94,8 @@ export type EditorScreenProps = {
  */
 export default function EditorScreen(props: EditorScreenProps) {
   const { scene, shots } = props
+  const { frame } = scene.settings
+  const [galleryOpen, setGalleryOpen] = useState(false)
   /** L'outil reste en main après un tracé : `Escape` ou `V` le rendent. */
   const [tool, setTool] = useState<Tool>('SEL')
   const [editing, setEditing] = useState<Editing | null>(null)
@@ -202,12 +209,17 @@ export default function EditorScreen(props: EditorScreenProps) {
       activeShot && props.onMoveLayers(activeShot.id, ids, parentId, index),
   }
   const images = (pick: (next: Tool) => void) => {
-    if (shots.length === 1 && activeShot) {
+    if (shots.length === 1 && activeShot && !isMultiStage(frame)) {
       return <Solo shot={activeShot} layers={layers} tool={tool} onPick={pick}
         onNew={props.onNewSession} onAdd={props.onAddShot} onCapture={props.onCaptureTab} />
     }
     return (
       <ImagesPanel
+        studio={isMultiStage(frame) ? {
+          frame,
+          inputs: studioSlots(scene.shots, frame, scene.composition.screens),
+          assign: (ids) => props.onCompose({ screens: { ...scene.composition.screens, [studioGroup(frame)]: ids } }),
+        } : undefined}
         shots={shots}
         activeId={props.activeShotId}
         members={props.members}
@@ -252,6 +264,7 @@ export default function EditorScreen(props: EditorScreenProps) {
         onChange: props.onChange,
         onCompose: props.onCompose,
         onPlace: props.onPlace,
+        onBrowse: () => setGalleryOpen(true),
         onPickBackgroundImage: props.onPickBackgroundImage,
       }}
     />
@@ -279,6 +292,10 @@ export default function EditorScreen(props: EditorScreenProps) {
         onEdit={closeEdit}
         onEditText={(shotId, id, text) => onPatchAnnotation(shotId, id, { text })}
       />
+      {galleryOpen && activeShot && (
+        <MockupGallery scene={scene} order={shots} members={props.members} active={activeShot}
+          onAccept={props.onAcceptGallery} onClose={() => setGalleryOpen(false)} />
+      )}
     </Workspace>
   )
 }

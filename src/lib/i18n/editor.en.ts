@@ -2,6 +2,10 @@ export const editorEn = {
   brand: 'Screenmat', dev: 'CLI & MCP', useStyle: 'Automate this style', getStyle: 'Download style',
   cli: 'Run this in the folder containing the style and your image. Replace capture.png with your filename.',
   mcp: 'Place empreinte.screenmat.json in ~/.screenmat/styles/. Pass these arguments to screenmat_render with the local path of your image.',
+  studio: {
+    cli: 'Run this in the folder containing the style and screenshots. Replace the filenames in device order.',
+    mcp: 'Place empreinte.screenmat.json in ~/.screenmat/styles/. Replace each example filename with the corresponding local path in the arguments to screenmat_render.',
+  },
   styleNote: 'The style includes frame and background settings. It omits images, annotations, masks and watermarks.',
   fallback: 'For a custom background or a system wallpaper, see the scene guide.',
   code: 'Copy code', copyError: 'Select the code to copy it manually.',

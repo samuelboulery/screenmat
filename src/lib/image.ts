@@ -1,5 +1,7 @@
 import { m } from './i18n/index.ts'
-import { wallpaperPath, type Wallpaper } from './wallpapers.ts'
+import { ImageCache } from './image-cache.ts'
+import { STAGES, type Stage } from '../types.ts'
+import { isPhoto, isStage, PHOTOS, wallpaperPath, type Wallpaper } from './wallpapers.ts'
 
 /** Types acceptés à l'import. Le presse-papier de macOS produit du PNG, les
  *  captures partagées arrivent souvent en JPEG ou WebP. */
@@ -48,43 +50,70 @@ export function loadImage(blob: Blob): Promise<HTMLImageElement> {
   })
 }
 
-/** Un décodage par fichier : la tuile, la preview et l'export d'un même fond
- *  macOS attendent la même promesse. */
-const wallpapers = new Map<string, Promise<HTMLImageElement>>()
-/** Ceux qui sont arrivés, lisibles sans attendre : revenir à un fond déjà vu ne
- *  doit pas repasser par l'aplat le temps d'une promesse. */
-const decoded = new Map<string, HTMLImageElement>()
+// Les vignettes restent indépendantes des originaux que l'éditeur et la
+// galerie se partagent. Les images évincées peuvent être redécodées hors ligne.
+const originals = new ImageCache<string, HTMLImageElement>()
+const thumbs = new ImageCache<string, HTMLImageElement>()
+const compressed = new Map<string, Promise<Blob>>()
 
-export function loadedWallpaper(kind: Wallpaper, size: 'full' | 'thumb'): HTMLImageElement | undefined {
-  return decoded.get(`/${wallpaperPath(kind, size)}`)
+type Size = 'full' | 'thumb'
+const cache = (size: Size) => size === 'full' ? originals : thumbs
+
+export function loadedWallpaper(kind: Wallpaper | Stage, size: Size): HTMLImageElement | undefined {
+  return cache(size).get(wallpaperPath(kind, size))
 }
 
-/**
- * Charge un fond macOS embarqué (`public/wallpapers/`). Même origine, comme les
- * polices : aucune donnée ne sort. Un échec — hors ligne, fichier jamais vu —
- * sort du cache, pour qu'un nouvel essai puisse réussir.
- */
-export function loadWallpaper(kind: Wallpaper, size: 'full' | 'thumb'): Promise<HTMLImageElement> {
-  const url = `/${wallpaperPath(kind, size)}`
-  const known = wallpapers.get(url)
+function sceneBytes(kind: Wallpaper | Stage, priority: 'auto' | 'low') {
+  const path = wallpaperPath(kind, 'full')
+  const known = compressed.get(path)
   if (known) return known
-
-  const loading = new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image()
-    image.onload = () => {
-      decoded.set(url, image)
-      resolve(image)
-    }
-    image.onerror = () => {
-      wallpapers.delete(url)
-      // ponytail: pas de nouvel essai automatique — il faut changer de fond puis
-      // y revenir. Écouter `online` si le cas hors ligne devient courant.
-      reject(new Error(m.messages.image.wallpaperFailed(kind)))
-    }
-    image.src = url
+  const blob = fetch('/' + path, { priority, mode: 'same-origin' }).then(response => {
+    if (!response.ok) throw new Error(m.messages.image.wallpaperFailed(kind))
+    return response.blob()
+  }).catch((error: unknown) => {
+    compressed.delete(path)
+    throw error
   })
-  wallpapers.set(url, loading)
-  return loading
+  compressed.set(path, blob)
+  return blob
+}
+
+export function loadWallpaper(kind: Wallpaper | Stage, size: Size): Promise<HTMLImageElement> {
+  const path = wallpaperPath(kind, size)
+  return cache(size).load(path, async () => {
+    if (size === 'full' && (isPhoto(kind) || isStage(kind))) {
+      try {
+        const image = await loadImage(await sceneBytes(kind, 'auto'))
+        // Les décors ne sont peints que dans un canvas. Leur src ne sert plus.
+        URL.revokeObjectURL(image.src)
+        return image
+      } catch {
+        compressed.delete(path)
+        throw new Error(m.messages.image.wallpaperFailed(kind))
+      }
+    }
+    return new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image()
+      image.onload = () => resolve(image)
+      image.onerror = () => reject(new Error(m.messages.image.wallpaperFailed(kind)))
+      image.src = '/' + path
+    })
+  })
+}
+
+/** Au premier accès à la galerie, conserver les WebP compressés pour la
+ *  session, deux transferts à la fois. Un échec est retenté à la réouverture. */
+let warming: Promise<void[]> | undefined
+export function warmScenes() {
+  if (warming) return
+  const scenes = [...STAGES, ...PHOTOS]
+  const warn = (error: unknown) => console.warn('[screenmat]', error)
+  for (const kind of scenes) void loadWallpaper(kind, 'thumb').catch(warn)
+  const pending = scenes.values()
+  async function next() {
+    for (const kind of pending) await sceneBytes(kind, 'low').catch(warn)
+  }
+  warming = Promise.all([next(), next()]).finally(() => { warming = undefined })
 }
 
 /** Charge une dataURL (watermark stocké dans un style). */

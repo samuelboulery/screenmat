@@ -1,11 +1,18 @@
 import BackgroundSection from './BackgroundSection.tsx'
 import { FRAME_ICON, LAYOUT_ICON } from './icons.tsx'
+import MockupStudio from './MockupStudio.tsx'
+import MockupPicker from './MockupPicker.tsx'
+import PhotoSets from './PhotoSets.tsx'
+import MockupFit from './MockupFit.tsx'
+import { fillsCanvas, isMultiStage, isStage } from '../lib/wallpapers.ts'
+import { artworkSize } from '../lib/mockups/stages.ts'
+import { canConverge } from '../lib/mockups/projection.ts'
+import { isMockup } from '../lib/mockups/geometry.ts'
 import ScreenRatioControl from './ScreenRatioControl.tsx'
 import { MonoLabel, Section, Segmented, Slider, Tile, Toggle } from './ui.tsx'
-import { DEFAULT_PLACEMENT } from '../types.ts'
+import { BASIC_FRAMES, DEFAULT_PLACEMENT } from '../types.ts'
 import type {
   Composition,
-  FrameStyle,
   LayoutKind,
   Palette,
   Placement,
@@ -17,8 +24,6 @@ import { m } from '../lib/i18n/index.ts'
 import { MAC, keyLabel } from '../lib/keys.ts'
 
 /* Des valeurs seulement : les libellés se lisent au rendu, dans la langue courante. */
-const FRAMES: FrameStyle[] = ['none', 'browser', 'macbook', 'iphone']
-
 /** Les ratios restent en mono : c'est une donnée, pas une action. */
 const RATIOS: Ratio[] = ['4:3', '1:1', '16:9', '9:16', 'auto']
 
@@ -45,6 +50,7 @@ export type DocumentSectionsProps = {
   onChange: (patch: Partial<Settings>) => void
   onCompose: (patch: Partial<Composition>) => void
   onPlace: (shotId: string, patch: Partial<Placement>) => void
+  onBrowse: () => void
   onPickBackgroundImage: () => void
 }
 
@@ -63,19 +69,25 @@ export default function DocumentSections({
   onChange,
   onCompose,
   onPlace,
+  onBrowse,
   onPickBackgroundImage,
 }: DocumentSectionsProps) {
   const { layout } = composition
   // En ratio `auto` le canvas épouse son contenu : une fenêtre agrandie ou
   // déplacée y produit exactement la même image.
-  const placeable = settings.ratio !== 'auto' && activeShot !== null
+  const stage = isStage(settings.frame) ? settings.frame : null
+  const convergence = !stage && canConverge(settings.frame)
+  const multiStage = isMultiStage(settings.frame)
+  const fitSettings = activeShot?.pan?.fit ? { ...settings, mockupFit: activeShot.pan.fit } : settings
+  const fixed = stage && (multiStage || layout === 'single')
+  const placeable = !fixed && settings.ratio !== 'auto' && activeShot !== null
   const placement = activeShot?.placement ?? DEFAULT_PLACEMENT
 
   return (
     <>
       <Section title={m.inspector.frame.title} collapsible open>
         <div className="grid grid-cols-4 gap-1">
-          {FRAMES.map((frame) => {
+          {BASIC_FRAMES.map((frame) => {
             const Icon = FRAME_ICON[frame]
             return (
               <Tile
@@ -90,10 +102,24 @@ export default function DocumentSections({
             )
           })}
         </div>
-        <ScreenRatioControl settings={settings} landscape={landscape} onChange={onChange} />
+        <MockupPicker settings={settings} onChange={onChange} onBrowse={onBrowse} />
+        {stage ? (
+          <>
+            <MockupFit settings={fitSettings} landscape={landscape} onChange={onChange} />
+            <p className="t-ui-small text-ink-soft">{multiStage ? m.inspector.mockup.multiStageHint : m.inspector.mockup.fixed(artworkSize(stage))}</p>
+          </>
+        ) : isMockup(settings.frame) ? (
+          <>
+            <PhotoSets frame={settings.frame} settings={settings} palette={palette} onChange={onChange} />
+            <MockupStudio settings={settings} onChange={onChange} />
+            <MockupFit settings={fitSettings} landscape={landscape} onChange={onChange} />
+          </>
+        ) : (
+          <ScreenRatioControl settings={settings} landscape={landscape} onChange={onChange} />
+        )}
         {/* Un cadre d'appareil impose son propre rayon (`frameRadius`) : le
             régler ici ne produirait rien. */}
-        {settings.frame !== 'macbook' && settings.frame !== 'iphone' && (
+        {(settings.frame === 'none' || settings.frame === 'browser') && (
           <Slider
             label={m.inspector.common.corners}
             value={settings.radius}
@@ -104,24 +130,28 @@ export default function DocumentSections({
             onInput={(radius) => onChange({ radius })}
           />
         )}
-        <Slider
-          label={m.inspector.frame.rotateY}
-          value={settings.rotateY}
-          display={`${settings.rotateY}°`}
-          min={-16}
-          max={16}
-          step={1}
-          onInput={(rotateY) => onChange({ rotateY })}
-        />
-        <Slider
-          label={m.inspector.common.shadow}
-          value={settings.shadow}
-          display={m.inspector.frame.shadows[settings.shadow < 0.6 ? 'soft' : settings.shadow > 1.3 ? 'hard' : 'medium']}
-          min={0}
-          max={2}
-          step={0.1}
-          onInput={(shadow) => onChange({ shadow })}
-        />
+        {!stage && !isMockup(settings.frame) && (
+          <Slider
+            label={m.inspector.frame.rotateY}
+            value={settings.rotateY}
+            display={`${settings.rotateY}°`}
+            min={-24}
+            max={24}
+            step={1}
+            onInput={(rotateY) => onChange({ rotateY })}
+          />
+        )}
+        {!stage && (
+          <Slider
+            label={m.inspector.common.shadow}
+            value={settings.shadow}
+            display={m.inspector.frame.shadows[settings.shadow < 0.6 ? 'soft' : settings.shadow > 1.3 ? 'hard' : 'medium']}
+            min={0}
+            max={2}
+            step={0.1}
+            onInput={(shadow) => onChange({ shadow })}
+          />
+        )}
       </Section>
 
       {/* La barre de titre, son URL et son thème ne sont lus que par le cadre
@@ -171,28 +201,32 @@ export default function DocumentSections({
             </Tile>
           ))}
         </div>
-        <Slider
-          label={m.inspector.common.padding}
-          value={settings.padding}
-          display={`${Math.round(settings.padding * 100)} %`}
-          min={0}
-          max={0.2}
-          step={0.005}
-          onInput={(padding) => onChange({ padding })}
-        />
+        {!fixed && (
+          <Slider
+            label={m.inspector.common.padding}
+            value={settings.padding}
+            display={`${Math.round(settings.padding * 100)} %`}
+            min={0}
+            max={0.2}
+            step={0.005}
+            onInput={(padding) => onChange({ padding })}
+          />
+        )}
       </Section>
 
-      <BackgroundSection
-        settings={settings}
-        palette={palette}
-        onChange={onChange}
-        onPickBackgroundImage={onPickBackgroundImage}
-      />
+      {!fillsCanvas(settings, layout) && (
+        <BackgroundSection
+          settings={settings}
+          palette={palette}
+          onChange={onChange}
+          onPickBackgroundImage={onPickBackgroundImage}
+        />
+      )}
 
       {/* Une seule source pour la disposition : les tuiles. La section n'existe
           qu'à partir de deux shots — à un seul, `layoutOffsets` retombe sur la
           fenêtre unique quoi qu'on choisisse. */}
-      {combined && (
+      {combined && !multiStage && (
         <Section title={m.inspector.composition.title} collapsible open>
           <div className="grid grid-cols-2 gap-1.5">
             {LAYOUTS.map((item) => {
@@ -205,7 +239,8 @@ export default function DocumentSections({
                   className="h-16 gap-1.5"
                 >
                   <Icon className="size-5" />
-                  <span className="text-[10px]">{m.inspector.composition.layouts[item]}</span>
+                  <span className="text-[10px]">{item === 'tilt3d' && !convergence
+                    ? m.inspector.composition.stagger : m.inspector.composition.layouts[item]}</span>
                 </Tile>
               )
             })}
@@ -237,7 +272,7 @@ export default function DocumentSections({
             </div>
           )}
 
-          {layout === 'tilt3d' && (
+          {convergence && layout === 'tilt3d' && (
             <Slider
               label={m.inspector.composition.converge}
               value={composition.converge}

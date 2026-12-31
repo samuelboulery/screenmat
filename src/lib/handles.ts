@@ -178,11 +178,10 @@ export function scaleLayer(
       w: rect.w * scale,
       h: rect.h * scale,
     },
-    // La taille reste dans les bornes de l'inspecteur : un groupe étiré ne doit
-    // pas produire une valeur que le curseur ne sait pas afficher.
-    size: isPoint(layer.kind)
-      ? clamp(layer.size * scale, ANNOTATION_LIMITS.size.min, ANNOTATION_LIMITS.size.max)
-      : layer.size,
+    // Une poignée respecte les bornes du curseur. Le recalage entre deux
+    // écrans (floor nul) doit aussi pouvoir faire le chemin inverse.
+    size: !isPoint(layer.kind) ? layer.size : floor === 0 ? layer.size * scale
+      : clamp(layer.size * scale, ANNOTATION_LIMITS.size.min, ANNOTATION_LIMITS.size.max),
   }
 }
 

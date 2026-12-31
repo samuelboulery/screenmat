@@ -10,6 +10,8 @@ when a script updates your screenshots.
 - Capture a web page from its URL — your dev server included — in a headless
   browser on your own machine.
 - Frame a screenshot (`browser`, `macbook`, `iphone`, or no frame at all).
+- Set up any of [nine mockups and nineteen 3D studios](#scene-mockups). The package ships with the original studio renders and six backdrops.
+- Place two or three different images in one studio. Set the crop, zoom, fit and layers on each shot independently.
 - Generate a deterministic background — from the screenshot colours (`mesh`, `gradient`, `solid`), the real macOS wallpapers from Big Sur to Golden Gate (`tahoe-dark`, `sonoma-light`, …), the Windows ones from XP to 11 (`windows-11-dark`, `windows-xp`, …), dithered (`bayer`, `halftone`, `atkinson`, `contours`, `truchet`, … eleven patterns) — or use an image.
 - Place annotations: text, badges, arrows, lines, boxes, ellipses.
 - Redact a region — blurred, pixelated, or filled, **baked into the pixels**.
@@ -61,6 +63,19 @@ claude mcp add screenmat -- pnpm dlx --package=screenmat screenmat-mcp
 # From a clone: claude mcp add screenmat -- node /absolute/path/to/screenmat/cli/mcp.ts
 ```
 
+## Multi-device scenes
+
+```bash
+pnpm exec screenmat desktop.png phone.png --frame duet
+pnpm exec screenmat tablet.png phone.png --frame tandem
+pnpm exec screenmat desktop.png tablet.png phone.png --frame patio
+```
+
+The gallery lets you drop files onto empty screens and drag between screens to swap them.
+For the CLI, Node.js or MCP, assign the same images by ordering the [shots](#scene-3d-studios).
+To swap two screens, swap the shot objects, including their crop and layers.
+To add a missing image, supply its shot before rendering. Inspect each new crop before placing masks.
+
 ## Supported settings
 
 For settings without a CLI flag or MCP parameter, use a [scene file](#scene)
@@ -70,12 +85,18 @@ with `--spec` or call `render()` from Node.js.
 | --- | --- | --- | --- |
 | Frame, ratio, padding, radius, rotation, theme, URL, seed, grain, shadow | yes | yes | yes |
 | `blur`, `shapes`, `shapeOpacity`, `saturation`, `contrast` | `--spec` only | no | yes |
+| Mockup finish, angles, lighting and backdrop | yes | yes | yes |
+| Per-screen crop, fit and zoom | `--spec` | yes | yes |
 | Annotation layers | `--spec` only | yes | yes |
 | `radius`, `arrowHead`, `invert`, `hidden` on a layer | `--spec` only | no | yes |
-| Multi-shot composition | `--spec` only | `layout` + `spread` | yes |
+| Multi-shot composition | `--spec` only | `layout`, `spread`, `columns`, `offsetY` | yes |
 | Watermark, frozen palette, background image | `--spec` only | no | yes |
 | Named style | yes | yes | yes |
 | Capture a URL | positional URL | `screenmat_capture` | `capture()` |
+
+## Reproducible output
+
+All interfaces call `renderScene()`. For byte comparisons use the same release, input bytes, settings, scale, OS, CPU architecture and Node.js environment. The package pins the native Canvas version and bundles the renderer fonts. Browser rasterisation and image encoders can produce small pixel or file differences. Use the Node.js renderer for reproducible build artefacts.
 
 ## Local processing
 
